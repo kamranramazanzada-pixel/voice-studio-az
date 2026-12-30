@@ -34,9 +34,25 @@ namespace VoiceStudioAZ
                 if (key == null) throw new Exception("Registry açarı yaradıla bilmədi: " + PolicyPath(browser));
                 key.SetValue("installation_mode", "force_installed", RegistryValueKind.String);
                 key.SetValue("update_url", UpdateUrl, RegistryValueKind.String);
-                key.SetValue("override_update_url", "true", RegistryValueKind.String);
+                // boolean policies are DWORDs in the registry (0/1)
+                key.SetValue("override_update_url", 1, RegistryValueKind.DWord);
                 key.SetValue("toolbar_pin", "force_pinned", RegistryValueKind.String);
             }
+        }
+
+        static bool VerifyDword(string browser, string name, int expected, RegistryView view)
+        {
+            try
+            {
+                using (RegistryKey baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
+                using (RegistryKey key = baseKey.OpenSubKey(PolicyPath(browser)))
+                {
+                    if (key == null) return false;
+                    object v = key.GetValue(name);
+                    return v != null && Convert.ToInt64(v) == expected;
+                }
+            }
+            catch (Exception) { return false; }
         }
 
         static bool VerifyPolicy(string browser, string name, string expected, RegistryView view)
@@ -102,6 +118,7 @@ namespace VoiceStudioAZ
                     try { WritePolicy(browser, RegistryView.Registry32); } catch (Exception) { }
                     bool ok = VerifyPolicy(browser, "installation_mode", "force_installed", RegistryView.Registry64)
                               && VerifyPolicy(browser, "update_url", UpdateUrl, RegistryView.Registry64)
+                              && VerifyDword(browser, "override_update_url", 1, RegistryView.Registry64)
                               && VerifyPolicy(browser, "toolbar_pin", "force_pinned", RegistryView.Registry64);
                     if (ok) log(name + ": ✓ avtomatik quraşdırma və panel ikonu aktivləşdirildi");
                     else { log(name + ": ✗ siyasət yoxlanışı uğursuz oldu"); allOk = false; }
