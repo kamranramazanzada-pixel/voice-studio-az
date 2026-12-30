@@ -19,23 +19,37 @@
 
   <main>
     <section class="card">
-      <div class="row">
-        <label for="voice">Səs</label>
-        <select id="voice">
-          <option value="az-AZ-BanuNeural">Banu (qadın)</option>
-          <option value="az-AZ-BabekNeural">Babek (kişi)</option>
-        </select>
+      <div class="card-title">Səs</div>
+      <div class="seg" id="voiceSeg" role="group" aria-label="Səs seçimi">
+        <button type="button" class="seg-btn" data-voice="az-AZ-BanuNeural" id="voiceFemale" title="Banu — qadın neyral səs">
+          <span class="seg-ico" aria-hidden="true">♀</span>
+          <span class="seg-main">Qadın</span>
+          <span class="seg-sub">Banu</span>
+        </button>
+        <button type="button" class="seg-btn" data-voice="az-AZ-BabekNeural" id="voiceMale" title="Babek — kişi neyral səs">
+          <span class="seg-ico" aria-hidden="true">♂</span>
+          <span class="seg-main">Kişi</span>
+          <span class="seg-sub">Babek</span>
+        </button>
+        <button type="button" class="seg-btn" data-voice="auto" id="voiceAuto" title="Videonun mətninə görə Banu və ya Babek avtomatik seçilir">
+          <span class="seg-ico" aria-hidden="true">✦</span>
+          <span class="seg-main">Avtomatik</span>
+          <span class="seg-sub">video üzrə</span>
+        </button>
       </div>
+      <select id="voice" class="sr-only" aria-hidden="true" tabindex="-1">
+        <option value="az-AZ-BanuNeural">Banu (qadın)</option>
+        <option value="az-AZ-BabekNeural">Babek (kişi)</option>
+        <option value="auto">Avtomatik (videoya görə)</option>
+      </select>
 
-      <div class="row">
-        <label for="orig">Orijinal səs</label>
-        <select id="orig">
-          <option value="duck">Azaldılmış (tövsiyə)</option>
-          <option value="mute">Səssiz</option>
-          <option value="auto">Ağıllı (yalnız danışıqda)</option>
-          <option value="off">Qarışıq (dəyişməz)</option>
-        </select>
-      </div>
+      <label class="toggle" for="autoTune">
+        <span class="toggle-text">
+          <b>Videoya görə avtomatik tənzimlə</b>
+          <small>Sürəti videonun danışıq tempinə uyğunlaşdırır. “Avtomatik” səsdə Banu/Babek videonun mətninə görə seçilir.</small>
+        </span>
+        <input type="checkbox" id="autoTune">
+      </label>
 
       <div class="row">
         <label for="speed">Sürət</label>
@@ -46,6 +60,17 @@
           <option value="+10%">+10%</option>
           <option value="+20%">+20%</option>
           <option value="+30%">+30% (sürətli)</option>
+        </select>
+      </div>
+      <p class="note" id="speedNote" hidden>Avtomatik rejim: sürət hər video üçün ayrıca hesablanır. Əl ilə seçmək üçün avtomatik tənzimləməni söndürün.</p>
+
+      <div class="row">
+        <label for="orig">Orijinal səs</label>
+        <select id="orig">
+          <option value="duck">Azaldılmış (tövsiyə)</option>
+          <option value="mute">Səssiz</option>
+          <option value="auto">Ağıllı (yalnız danışıqda)</option>
+          <option value="off">Qarışıq (dəyişməz)</option>
         </select>
       </div>
 
@@ -79,6 +104,11 @@
       </div>
 
       <p class="note" id="free-note">Açar tələb etmir. Microsoft-un mobil tətbiq axını ilə işləyir; rəsmi API deyil, vaxtaşırı dəyişə bilər. Daha etibarlı istifadə üçün Azure açarı əlavə edin.</p>
+    </section>
+
+    <section class="card live-card">
+      <div class="live-title"><span class="live-dot"></span>Canlı yayım (YouTube Live)</div>
+      <p class="note">Canlı yayımlar da dəstəklənir: YouTube-un CC altyazıları ekranda göründükcə tərcümə olunur və neyral səslə oxunur. Videoda <b>Dublajı başlat</b> düyməsini basmaq kifayətdir — canlı yayım avtomatik tanınır.</p>
     </section>
 
     <section class="card status-card">

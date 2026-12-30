@@ -392,7 +392,21 @@
     const defaultLang = (pr && prVid === vid && pr.videoDetails && pr.videoDetails.defaultAudioLanguage) || '';
     const cur = getCurrentTrack();
 
+    // live broadcast detection (YouTube Live, live premieres, 24/7 streams)
+    let isLive = false;
+    try {
+      if (pr && prVid === vid && pr.videoDetails && pr.videoDetails.isLive === true) isLive = true;
+      if (vd && vd.isLive === true) isLive = true;
+      const player = document.querySelector('#movie_player');
+      if (player && player.classList && (player.classList.contains('ytp-live') || player.querySelector('.ytp-live'))) isLive = true;
+      if (document.querySelector('.ytp-live')) isLive = true;
+      const vEl = document.querySelector('video.html5-main-video') || document.querySelector('#movie_player video');
+      // NB: NaN duration (metadata not loaded / ad playing) is NOT a live signal — only Infinity is.
+      if (vEl && vEl.duration === Infinity) isLive = true;
+    } catch (e) { /* ignore */ }
+
     return {
+      isLive,
       videoId: vid,
       title: (vd && vd.title) || (pr && pr.videoDetails && pr.videoDetails.title) || document.title.replace(/\s*-\s*YouTube\s*$/, ''),
       author: (vd && vd.author) || (pr && pr.videoDetails && pr.videoDetails.author) || '',
@@ -523,6 +537,31 @@
     return await triggerTimedtext();
   }
 
+  // Turns YouTube's captions (CC) on and selects a track if none is active —
+  // needed for live streams, where captions drive the dubbing.
+  function enableCaptions() {
+    let picked = '';
+    try {
+      const p = document.querySelector('#movie_player');
+      if (p && p.getOption && p.setOption) {
+        const list = (p.getOption('captions', 'tracklist')) || [];
+        const cur = p.getOption('captions', 'track') || {};
+        if (!cur || !cur.languageCode) {
+          const pick = list.find((t) => t && t.kind === 'asr') || list[0];
+          if (pick) {
+            p.setOption('captions', 'track', pick);
+            picked = pick.languageCode || 'track';
+          }
+        }
+      }
+    } catch (e) { /* ignore */ }
+    try {
+      const btn = document.querySelector('.ytp-subtitles-button');
+      if (btn && btn.getAttribute('aria-pressed') !== 'true') btn.click();
+    } catch (e) { /* ignore */ }
+    return { ok: true, picked };
+  }
+
   /* ---------------- messages from the content script ---------------- */
 
   window.addEventListener('message', (ev) => {
@@ -531,6 +570,8 @@
     if (!d || typeof d !== 'object' || d.source !== IN) return;
     if (d.type === 'vs-get-meta') {
       post({ type: 'vs-meta-result', reqId: d.reqId, meta: getMeta() });
+    } else if (d.type === 'vs-enable-captions') {
+      post(Object.assign({ type: 'vs-enable-captions-result', reqId: d.reqId }, enableCaptions()));
     } else if (d.type === 'vs-get-transcript') {
       triggerTranscript(d.videoId).then((res) => {
         post(Object.assign({ type: 'vs-transcript-result', reqId: d.reqId }, res));
@@ -544,6 +585,7 @@
   try {
     window.__voiceStudioDebug = {
       getMeta,
+      enableCaptions,
       triggerTranscript,
       getCaptured: () => captured,
       clearCaptured: () => { captured = null; },

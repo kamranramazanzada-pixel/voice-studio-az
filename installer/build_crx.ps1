@@ -4,8 +4,9 @@ param(
   [Parameter(Mandatory=$true)][string]$ExtDir,
   [Parameter(Mandatory=$true)][string]$OutDir,
   [string]$KeyXml = "",
-  [string]$Version = "1.0.0",
-  [string]$CrxName = "voice-studio-az.crx"
+  [string]$Version = "1.1.0",
+  [string]$CrxName = "voice-studio-az.crx",
+  [string]$BaseUrl = "https://kamranramazanzada-pixel.github.io/voice-studio-az"
 )
 $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Security
@@ -92,14 +93,14 @@ import os, sys, zipfile
 src, out = sys.argv[1], sys.argv[2]
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
     for root, dirs, files in os.walk(src):
-        dirs[:] = [d for d in dirs if d not in ('.git', 'installer', 'dist', '__pycache__')]
+        dirs[:] = [d for d in dirs if d not in ('.git', 'installer', 'dist', 'docs', '__pycache__')]
         for f in sorted(files):
             if f in ('.gitignore',) or f.endswith(('.zip', '.crx', '.exe')):
                 continue
             full = os.path.join(root, f)
             rel = os.path.relpath(full, src).replace('\\\\', '/')
             z.write(full, rel)
-print('zipped', out)
+print('zipped ok')
 "@
 $pyFile = Join-Path $OutDir "mkextzip.py"
 Set-Content -Path $pyFile -Value $py -Encoding UTF8
@@ -143,7 +144,7 @@ $updateXml = @"
 <?xml version='1.0' encoding='UTF-8'?>
 <gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
   <app appid='$extId'>
-    <updatecheck codebase='http://127.0.0.1:47823/$CrxName' version='$Version' />
+    <updatecheck codebase='$($BaseUrl.TrimEnd('/'))/$CrxName' version='$Version' />
   </app>
 </gupdate>
 "@

@@ -17,3 +17,11 @@ temp/
 *.crx
 *.pem
 node_modules/
+
+# self-hosted update artefacts committed for GitHub Pages (docs/update.xml + docs/voice-studio-az.crx)
+!docs/voice-studio-az.crx
+
+# private signing keys & locally built installers
+installer/crx_key.xml
+installer/*.key.xml
+installer/dist/

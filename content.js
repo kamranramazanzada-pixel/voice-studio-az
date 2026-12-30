@@ -19,6 +19,7 @@
 
   const DEFAULTS = {
     voice: 'az-AZ-BanuNeural',
+    autoTune: true,
     ttsSpeed: '0%',
     originalMode: 'duck',
     showSubtitles: true,
@@ -26,6 +27,8 @@
     azureKey: '',
     azureRegion: '',
   };
+  const VOICE_BANU = 'az-AZ-BanuNeural';
+  const VOICE_BABEK = 'az-AZ-BabekNeural';
   const DUCK_LEVEL = 0.12;
   const MAX_RATE = 1.5;
   const PRELOAD = 4;
@@ -41,6 +44,9 @@
     transcriptInfo: null,
     navToken: 0,
     panelShown: false,
+
+    auto: null,      // per-video automatic tuning (voice + rate)
+    live: null,      // live-stream state (DOM-caption dubbing)
 
     sessionActive: false,
     preparing: false,
@@ -117,6 +123,96 @@
 
   function estimateDuration(text) {
     return Math.max(1.0, String(text || '').length / 13.5);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* automatic per-video tuning ("videoya görə özün tənzimlə")            */
+  /* ------------------------------------------------------------------ */
+
+  function formatPct(pct) {
+    const p = Math.round(Number(pct) || 0);
+    return (p > 0 ? '+' : '') + p + '%';
+  }
+
+  function parsePct(rate) {
+    const m = /^\s*([+-]?\d{1,3})\s*%/.exec(String(rate == null ? '0%' : rate));
+    return m ? Number(m[1]) : 0;
+  }
+
+  const AUTO_FEMALE_WORDS = new Set([
+    'woman', 'women', 'girl', 'girls', 'she', 'her', 'hers', 'mom', 'mother', 'actress', 'queen',
+    'princess', 'lady', 'wife', 'daughter', 'sister', 'aunt', 'grandma', 'nurse', 'heroine',
+    'xanım', 'qadın', 'qız', 'ana', 'bacı', 'müəllimə', 'aktrisa', 'şahzadə', 'pəri', 'gəlin', 'arvad',
+  ]);
+  const AUTO_MALE_WORDS = new Set([
+    'man', 'men', 'boy', 'boys', 'he', 'him', 'his', 'dad', 'father', 'actor', 'king', 'prince',
+    'gentleman', 'husband', 'son', 'brother', 'uncle', 'grandpa', 'hero',
+    'kişi', 'oğlan', 'ata', 'qardaş', 'müəllim', 'aktyor', 'şah', 'cənab', 'bəy', 'ər', 'oğul',
+  ]);
+
+  function guessVoiceFromText(text) {
+    const tokens = String(text || '').toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+    let fem = 0;
+    let masc = 0;
+    for (const t of tokens) {
+      if (AUTO_FEMALE_WORDS.has(t)) fem++;
+      else if (AUTO_MALE_WORDS.has(t)) masc++;
+    }
+    return { voice: masc > fem ? VOICE_BABEK : VOICE_BANU, fem, masc };
+  }
+
+  // Estimates how fast the neural voice has to speak to fit the original speech
+  // windows and picks a voice (Banu/Babek) from the video's wording. Deterministic.
+  function computeAutoTune(chunks, meta) {
+    const list = Array.isArray(chunks) ? chunks : [];
+    const ratios = [];
+    for (const c of list) {
+      const win = Math.max(0, Number(c.end) - Number(c.start));
+      if (win < 0.7) continue;
+      const dst = String(c.dst || c.src || '');
+      if (dst.length < 8) continue;
+      ratios.push(estimateDuration(dst) / win);
+    }
+    let pct = 0;
+    let ratio = 1;
+    if (ratios.length >= 3) {
+      ratios.sort((a, b) => a - b);
+      ratio = ratios[Math.min(ratios.length - 1, Math.floor(ratios.length * 0.6))];
+      ratio = clamp(ratio * 0.9, 0.85, 1.25);
+      pct = Math.round((ratio - 1) * 20) * 5;
+      pct = clamp(pct, -15, 25);
+    }
+    const sample = ((meta && meta.title) || '') + ' ' + list.slice(0, 40).map((c) => c.src || '').join(' ');
+    const g = guessVoiceFromText(sample);
+    return {
+      voice: g.voice,
+      rate: formatPct(pct),
+      pct,
+      ratio: Math.round(ratio * 100) / 100,
+      fem: g.fem,
+      masc: g.masc,
+    };
+  }
+
+  function effectiveVoice() {
+    if (S.settings.voice === 'auto') return (S.auto && S.auto.voice) || VOICE_BANU;
+    return S.settings.voice === VOICE_BABEK ? VOICE_BABEK : VOICE_BANU;
+  }
+
+  function effectiveRate() {
+    if (S.settings.autoTune) return (S.auto && S.auto.rate) || '0%';
+    return S.settings.ttsSpeed || '0%';
+  }
+
+  function autoSummary() {
+    const s = S.settings;
+    const a = S.auto;
+    const bits = [];
+    if (s.voice === 'auto' && a) {
+      bits.push('Səs avtomatik: ' + (a.voice === VOICE_BABEK ? 'Babek (kişi)' : 'Banu (qadın)'));
+    }
+    if (s.autoTune && a) bits.push('Avtomatik sürət: ' + (a.rate || '0%'));
+    return bits.join(' · ');
   }
 
   function base64ToBlob(b64, mime) {
@@ -281,10 +377,11 @@
           best = meta;
           S.meta = meta;
           const pageReady = isWatchPageReady();
-          if ((meta.hasCaptions && meta.duration > 0) || pageReady || tries % 6 === 0) {
+          const ready = (meta.hasCaptions && meta.duration > 0) || !!meta.isLive || pageReady;
+          if (ready || tries % 6 === 0) {
             if (!S.sessionActive && !S.preparing) updatePanelReadyState();
           }
-          if ((meta.hasCaptions && meta.duration > 0) || (pageReady && !meta.hasCaptions)) break;
+          if ((meta.hasCaptions && meta.duration > 0) || meta.isLive || (pageReady && !meta.hasCaptions)) break;
         } else if (tries % 8 === 0 && !S.sessionActive && !S.preparing) {
           updatePanelReadyState();
         }
@@ -471,6 +568,7 @@
       '      <select id="vs-voice">',
       '        <option value="az-AZ-BanuNeural">Banu (qadın)</option>',
       '        <option value="az-AZ-BabekNeural">Babek (kişi)</option>',
+      '        <option value="auto">Avtomatik (videoya görə)</option>',
       '      </select>',
       '    </div>',
       '    <div class="vs-row">',
@@ -623,6 +721,15 @@
     }
     if (label) parts.push('Altyazı: ' + label);
     parts.push('Mühərrik: ' + (S.settings.engine === 'azure' ? 'Azure' : 'Microsoft neyral (pulsuz)'));
+    const auto = autoSummary();
+    if (auto) parts.push(auto);
+    return parts.join(' · ');
+  }
+
+  function liveHint() {
+    const parts = ['Canlı yayım: altyazılar ekranda göründükcə tərcümə olunub səsləndirilir (YouTube CC yandırılmalıdır)'];
+    const auto = autoSummary();
+    if (auto) parts.push(auto);
     return parts.join(' · ');
   }
 
@@ -637,6 +744,10 @@
     const meta = S.meta;
     if (!meta) {
       setUi({ status: 'Video yoxlanılır…', progress: 0, hint: '', error: '', btnText: 'Dublajı başlat', btnDisabled: true });
+      return;
+    }
+    if (meta.isLive) {
+      setUi({ status: 'Canlı yayım', progress: 0, hint: liveHint(), error: '', btnText: 'Canlı dublajı başlat', btnDisabled: false });
       return;
     }
     if (!meta.hasCaptions) {
@@ -694,6 +805,22 @@
 
   function updateSubtitle(idx) {
     const sub = ensureSubtitleEl();
+    if (S.live && S.live.active) {
+      const line = S.live.current;
+      const ok = S.sessionActive && S.settings.showSubtitles && line && line.dst;
+      if (!ok) {
+        if (sub.style.display !== 'none') sub.style.display = 'none';
+        S.subtitleIdx = -1;
+        return;
+      }
+      const liveKey = 'live:' + line.i;
+      if (S.subtitleIdx !== liveKey || sub.textContent !== line.dst) {
+        sub.textContent = line.dst;
+        S.subtitleIdx = liveKey;
+      }
+      if (sub.style.display === 'none') sub.style.display = 'block';
+      return;
+    }
     if (!S.sessionActive || !S.settings.showSubtitles || idx < 0 || !S.chunks[idx]) {
       if (sub.style.display !== 'none') sub.style.display = 'none';
       S.subtitleIdx = -1;
@@ -745,8 +872,8 @@
     applySettingsToPanel();
 
     const audioChanged =
-      prev.voice !== next.voice || prev.ttsSpeed !== next.ttsSpeed || prev.engine !== next.engine ||
-      prev.azureKey !== next.azureKey || prev.azureRegion !== next.azureRegion;
+      prev.voice !== next.voice || prev.autoTune !== next.autoTune || prev.ttsSpeed !== next.ttsSpeed ||
+      prev.engine !== next.engine || prev.azureKey !== next.azureKey || prev.azureRegion !== next.azureRegion;
 
     if (prev.originalMode !== next.originalMode) {
       const v = getVideo();
@@ -843,6 +970,8 @@
     let shouldMute;
     if (mode === 'mute') {
       shouldMute = true;
+    } else if (S.live && S.live.active) {
+      shouldMute = ttsPlaying || !!S.live.current;
     } else {
       const c = idx >= 0 ? S.chunks[idx] : null;
       const inSpeech = !!c && t >= c.start - 0.05 && t < c.end + 0.05;
@@ -906,6 +1035,48 @@
     });
   }
 
+  // Synthesizes one text with the currently effective voice/rate and returns
+  // { url, duration, blob }. Persistent cache is used for VOD chunks; live
+  // lines pass { noStore: true } to avoid bloating IndexedDB with one-off text.
+  async function synthesizeAudio(text, opts) {
+    const o = opts || {};
+    const cfg = {
+      voice: o.voice || effectiveVoice(),
+      rate: o.rate || effectiveRate(),
+      engine: S.settings.engine,
+      azureKey: S.settings.azureKey,
+      azureRegion: S.settings.azureRegion,
+    };
+    const speakText = sanitizeForSpeech(text) || String(text || '');
+    const key = audioCacheKey(speakText, cfg);
+    const persist = o.noStore !== true;
+    let blob = null;
+    if (persist) blob = await idbGet('audio', key);
+    if (!blob || !(blob instanceof Blob) || blob.size < 400) {
+      let r = null;
+      try {
+        r = await chrome.runtime.sendMessage({
+          type: 'tts',
+          text: speakText,
+          voice: cfg.voice,
+          rate: cfg.rate,
+          engine: cfg.engine,
+          azureKey: cfg.azureKey,
+          azureRegion: cfg.azureRegion,
+        });
+      } catch (e) {
+        r = { ok: false, error: (e && e.message) || 'Uzatma ilə əlaqə kəsildi' };
+      }
+      if (!r || !r.ok) throw new Error((r && r.error) || 'Səsləndirmə xidməti cavab vermədi');
+      blob = base64ToBlob(r.audioBase64, r.mime || 'audio/mpeg');
+      if (!blob || blob.size < 400) throw new Error('Səsləndirmə: boş audio');
+      if (persist) idbPut('audio', key, blob).catch(() => {});
+    }
+    const url = URL.createObjectURL(blob);
+    const duration = await getAudioDuration(url);
+    return { url, duration: duration || estimateDuration(speakText), blob, voice: cfg.voice, rate: cfg.rate };
+  }
+
   function ensureAudio(i) {
     const c = S.chunks[i];
     if (!c) return Promise.resolve(null);
@@ -913,46 +1084,15 @@
     if (c.audioState === 'loading' && c.loadingPromise) return c.loadingPromise;
 
     c.audioState = 'loading';
-    const cfg = {
-      voice: S.settings.voice,
-      rate: S.settings.ttsSpeed,
-      engine: S.settings.engine,
-      azureKey: S.settings.azureKey,
-      azureRegion: S.settings.azureRegion,
-    };
-    const speakText = sanitizeForSpeech(c.dst) || c.dst;
-    const key = audioCacheKey(speakText, cfg);
 
     c.loadingPromise = (async () => {
       try {
-        let blob = await idbGet('audio', key);
-        if (!blob || !(blob instanceof Blob) || blob.size < 400) {
-          let r = null;
-          try {
-            r = await chrome.runtime.sendMessage({
-              type: 'tts',
-              text: speakText,
-              voice: cfg.voice,
-              rate: cfg.rate,
-              engine: cfg.engine,
-              azureKey: cfg.azureKey,
-              azureRegion: cfg.azureRegion,
-            });
-          } catch (e) {
-            r = { ok: false, error: (e && e.message) || 'Uzatma ilə əlaqə kəsildi' };
-          }
-          if (!r || !r.ok) throw new Error((r && r.error) || 'Səsləndirmə xidməti cavab vermədi');
-          blob = base64ToBlob(r.audioBase64, r.mime || 'audio/mpeg');
-          if (!blob || blob.size < 400) throw new Error('Səsləndirmə: boş audio');
-          idbPut('audio', key, blob).catch(() => {});
-        }
-        const url = URL.createObjectURL(blob);
-        const duration = await getAudioDuration(url);
+        const audio = await synthesizeAudio(c.dst, {});
         if (S.chunks[i] !== c) {
-          try { URL.revokeObjectURL(url); } catch (e) { /* ignore */ }
+          try { URL.revokeObjectURL(audio.url); } catch (e) { /* ignore */ }
           return null;
         }
-        c.audio = { url, duration: duration || estimateDuration(c.dst), blob };
+        c.audio = audio;
         c.audioState = 'ready';
         return c.audio;
       } catch (err) {
@@ -1037,9 +1177,10 @@
       if (c.audioState === 'ready') ready++;
       else if (c.audioState === 'error' && (c.attempts || 0) >= 3) errors++;
     }
+    const auto = autoSummary();
     setUi({
       progress: ready / total,
-      hint: 'Səsləndirmə: ' + ready + ' / ' + total + (errors ? ' · ' + errors + ' xəta' : ''),
+      hint: 'Səsləndirmə: ' + ready + ' / ' + total + (errors ? ' · ' + errors + ' xəta' : '') + (auto ? ' · ' + auto : ''),
     });
   }
 
@@ -1227,6 +1368,20 @@
     if (dt < -0.35 || dt > 2.0) onJump(t);
     S.lastT = t;
 
+    if (S.live && S.live.active) {
+      const a = S.audioEl;
+      const ttsPlaying = !!(a && !a.paused && !a.ended);
+      applyOriginalForState(t, -1, ttsPlaying);
+      updateSubtitle(-1);
+      if (!v.paused && !v.ended) pumpLive();
+      setPanelDebug('Audio', ttsPlaying ? '1' : '0');
+      setPanelDebug('Idx', S.live.current ? 'L' + S.live.current.i : '-1');
+      setPanelDebug('T', String(Math.round(t * 10) / 10));
+      setPanelDebug('Rate', a && ttsPlaying ? String(Math.round(a.playbackRate * 100) / 100) : '');
+      setPanelDebug('Live', String(S.live.lines.length));
+      return;
+    }
+
     const idx = findChunkIndex(t);
 
     if (idx >= 0 && !v.paused && !v.ended) {
@@ -1285,7 +1440,20 @@
 
   function onVideoPause() {
     if (!S.sessionActive) return;
+    const L = S.live && S.live.active ? S.live : null;
+    const curLine = L ? L.current : null;
     stopAudio();
+    if (L) {
+      // put the interrupted live line back at the front so it is re-spoken on resume
+      if (curLine) {
+        L.current = null;
+        L.queue.unshift(curLine);
+      }
+      S.subtitleIdx = -1;
+      const sub = document.getElementById('vs-subtitle');
+      if (sub) sub.style.display = 'none';
+      return;
+    }
     const v = getVideo();
     if (v) {
       const idx = findChunkIndex(v.currentTime || 0);
@@ -1300,6 +1468,13 @@
   function onVideoSeeking() {
     if (!S.sessionActive) return;
     const v = getVideo();
+    if (S.live && S.live.active) {
+      // live: drop the line that was playing; new captions continue the stream
+      stopAudio();
+      if (S.live.current) S.live.current = null;
+      S.subtitleIdx = -1;
+      return;
+    }
     stopAudio();
     hideSubtitleNow();
     S.subtitleIdx = -1;
@@ -1334,6 +1509,371 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* live streams (YouTube Live): caption-window driven dubbing          */
+  /* ------------------------------------------------------------------ */
+
+  const LIVE_POLL_MS = 250;
+  const LIVE_STABLE_FLUSH_MS = 900;
+  const LIVE_MAX_AGE_MS = 18000;
+
+  function isLiveNow() {
+    if (S.meta && S.meta.isLive) return true;
+    try {
+      if (document.querySelector('#movie_player .ytp-live, .ytp-live')) return true;
+    } catch (e) { /* ignore */ }
+    const v = getVideo();
+    // NaN/undefined duration (not loaded yet) is not a live signal — only Infinity is
+    if (v && v.duration === Infinity) return true;
+    return false;
+  }
+
+  // Reads whatever the YouTube player is currently rendering as captions
+  // (works for live auto-captions, live manual captions and translated tracks).
+  function readPlayerCaptions() {
+    try {
+      const player = document.querySelector('#movie_player') || document;
+      const segs = player.querySelectorAll('.ytp-caption-window-container .ytp-caption-segment, .ytp-caption-segment');
+      if (segs.length) {
+        const parts = [];
+        for (const s of segs) {
+          const t = String(s.textContent || '').replace(/\s+/g, ' ').trim();
+          if (t) parts.push(t);
+        }
+        if (parts.length) return parts.join(' ').replace(/\s+/g, ' ').trim();
+      }
+      const win = player.querySelector('.ytp-caption-window-bottom, .caption-window');
+      if (win) return String(win.textContent || '').replace(/\s+/g, ' ').trim();
+    } catch (e) { /* ignore */ }
+    return '';
+  }
+
+  // Removes the part of a caption window that was already spoken (rolling live
+  // captions repeat previous words) and returns only the new words.
+  function liveDelta(candidate, tailWords) {
+    const cw = String(candidate || '').split(/\s+/).filter(Boolean);
+    if (!cw.length) return '';
+    const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
+    const cNorm = cw.map(norm);
+    const tailNorm = (tailWords || []).map(norm);
+    const maxK = Math.min(tailNorm.length, cNorm.length);
+    for (let k = maxK; k > 0; k--) {
+      let match = true;
+      for (let j = 0; j < k; j++) {
+        if (tailNorm[tailNorm.length - k + j] !== cNorm[j]) { match = false; break; }
+      }
+      if (match) return cw.slice(k).join(' ');
+    }
+    if (tailNorm.length) {
+      const tailStr = ' ' + tailNorm.join(' ') + ' ';
+      const cStr = ' ' + cNorm.join(' ') + ' ';
+      if (cStr.trim() && tailStr.indexOf(cStr) >= 0) return '';
+    }
+    return cw.join(' ');
+  }
+
+  function makeLiveState() {
+    return {
+      active: false,
+      pollTimer: 0,
+      lines: [],
+      queue: [],
+      seq: 0,
+      current: null,
+      currentRaw: '',
+      flushedRaw: '',
+      firstSeenAt: 0,
+      lastChangeAt: 0,
+      tailWords: [],
+      ratePct: 0,
+      autoRate: '0%',
+      ratios: [],
+      startedAt: Date.now(),
+      enableTries: 0,
+      lastEnableAt: 0,
+      lastCaptionAt: 0,
+      failed: 0,
+      skipped: 0,
+    };
+  }
+
+  function liveHintText() {
+    const L = S.live;
+    const bits = ['Canlı: ' + (L ? L.lines.length : 0) + ' sətir'];
+    if (L && L.current) bits.push('səslənir…');
+    else if (L && L.queue.length) bits.push('hazırlanır…');
+    else bits.push('canlı altyazı gözlənilir…');
+    const auto = autoSummary();
+    if (auto) bits.push(auto);
+    return bits.join(' · ');
+  }
+
+  function refreshLiveHint() {
+    if (!S.live || !S.live.active) return;
+    setUi({ progress: 0.5, hint: liveHintText() });
+  }
+
+  async function ensureLiveCaptions() {
+    const L = S.live;
+    if (!L || !L.active) return;
+    const now = Date.now();
+    if (L.enableTries >= 6) return;
+    if (L.lastEnableAt && now - L.lastEnableAt < 3000) return;
+    L.enableTries++;
+    L.lastEnableAt = now;
+    try { await pageRequest('vs-enable-captions', {}, 1500); } catch (e) { /* ignore */ }
+  }
+
+  function adaptLiveRate(audioDur, windowSec) {
+    const L = S.live;
+    if (!L || !L.active || !S.settings.autoTune) return;
+    if (!(windowSec >= 0.8) || !(audioDur > 0.2)) return;
+    const curFactor = 1 + (L.ratePct || 0) / 100;
+    // > 1 means the synthesized audio is longer than the original caption window -> speed up
+    const ratio = (audioDur / windowSec) * curFactor;
+    L.ratios.push(clamp(ratio, 0.6, 1.8));
+    if (L.ratios.length > 7) L.ratios.shift();
+    if (L.ratios.length < 2) return;
+    const sorted = L.ratios.slice().sort((a, b) => a - b);
+    const med = sorted[Math.floor(sorted.length / 2)];
+    let pct = Math.round((clamp(med, 0.8, 1.4) - 1) * 20) * 5;
+    pct = clamp(pct, -15, 30);
+    if (pct !== L.ratePct) {
+      L.ratePct = pct;
+      L.autoRate = formatPct(pct);
+      S.auto = Object.assign({}, S.auto || {}, { rate: L.autoRate, pct, live: true });
+      refreshLiveHint();
+    }
+  }
+
+  function enqueueLiveLine(src, windowSec) {
+    const L = S.live;
+    if (!L || !L.active) return;
+    const line = {
+      i: L.seq++,
+      src,
+      dst: '',
+      audio: null,
+      audioState: 'idle',
+      attempts: 0,
+      played: false,
+      createdAt: Date.now(),
+      windowSec: windowSec || 0,
+      live: true,
+      audioError: '',
+    };
+    L.lines.push(line);
+    if (L.lines.length > 80) {
+      const old = L.lines.shift();
+      if (old && old.audio && old.audio.url) {
+        try { URL.revokeObjectURL(old.audio.url); } catch (e) { /* ignore */ }
+      }
+    }
+    L.queue.push(line);
+    refreshLiveHint();
+    void prepareLiveLine(line);
+  }
+
+  async function prepareLiveLine(line) {
+    const L = S.live;
+    if (!L || !L.active) return;
+    line.audioState = 'loading';
+    try {
+      let r = null;
+      try {
+        r = await chrome.runtime.sendMessage({ type: 'translate', texts: [line.src] });
+      } catch (e) {
+        r = { ok: false, error: (e && e.message) || 'Tərcümə xidməti ilə əlaqə kəsildi' };
+      }
+      if (!L.active || S.live !== L) return;
+      if (!r || !r.ok) throw new Error((r && r.error) || 'Tərcümə alınmadı');
+      const dst = (Array.isArray(r.translations) && r.translations[0]) || line.src;
+      line.dst = String(dst || line.src).replace(/\s+/g, ' ').trim() || line.src;
+      line.translatedAt = Date.now();
+      const audio = await synthesizeAudio(line.dst, { noStore: true });
+      if (!L.active || S.live !== L) {
+        try { URL.revokeObjectURL(audio.url); } catch (e) { /* ignore */ }
+        return;
+      }
+      adaptLiveRate(audio.duration, line.windowSec);
+      line.audio = audio;
+      line.audioState = 'ready';
+    } catch (err) {
+      line.audioState = 'error';
+      line.audioError = (err && err.message) || String(err);
+      L.failed++;
+    }
+    pumpLive();
+  }
+
+  function flushLiveCaption(raw, now, completeWindow) {
+    const L = S.live;
+    if (!L || !L.active) return;
+    L.flushedRaw = raw;
+    const text = cleanSegmentText(raw);
+    if (!isSpeechText(text)) return;
+    const delta = liveDelta(text, L.tailWords);
+    L.tailWords = L.tailWords.concat(text.split(/\s+/).filter(Boolean)).slice(-48);
+    if (!isSpeechText(delta)) return;
+    const windowSec = completeWindow && L.firstSeenAt ? Math.max(0, (now - L.firstSeenAt) / 1000) : 0;
+    enqueueLiveLine(delta, windowSec);
+  }
+
+  function pollLiveCaptions() {
+    const L = S.live;
+    if (!L || !L.active) return;
+    const now = Date.now();
+    let raw = '';
+    try { raw = readPlayerCaptions(); } catch (e) { raw = ''; }
+    if (raw) {
+      L.lastCaptionAt = now;
+      if (raw !== L.currentRaw) {
+        if (L.currentRaw && L.flushedRaw !== L.currentRaw) flushLiveCaption(L.currentRaw, now, true);
+        L.currentRaw = raw;
+        L.firstSeenAt = now;
+        L.lastChangeAt = now;
+        L.flushedRaw = '';
+      } else if (L.flushedRaw !== raw && L.firstSeenAt && now - L.lastChangeAt >= LIVE_STABLE_FLUSH_MS) {
+        flushLiveCaption(raw, now, false);
+      }
+      return;
+    }
+    if (L.currentRaw) {
+      if (L.flushedRaw !== L.currentRaw) flushLiveCaption(L.currentRaw, now, true);
+      L.currentRaw = '';
+      L.flushedRaw = '';
+      L.firstSeenAt = 0;
+      L.lastChangeAt = 0;
+    }
+    // nothing on screen yet -> make sure YouTube's captions are enabled
+    if (!L.lastCaptionAt || now - L.lastCaptionAt > 1500) {
+      void ensureLiveCaptions();
+    }
+  }
+
+  function playLiveLine(line) {
+    const L = S.live;
+    if (!L || !L.active || !line || !line.audio) return;
+    stopAudio();
+    const a = new Audio();
+    a.preload = 'auto';
+    a.src = line.audio.url;
+    a.volume = 1;
+    S.audioEl = a;
+    L.current = line;
+    line.played = true;
+    line.speakStartedAt = Date.now();
+    refreshLiveHint();
+
+    let started = false;
+    const begin = () => {
+      if (started) return;
+      started = true;
+      if (S.audioEl !== a) return;
+      try { a.preservesPitch = true; } catch (e) { /* ignore */ }
+      try { a.playbackRate = 1; } catch (e) { /* ignore */ }
+      try {
+        const pr = a.play();
+        if (pr && typeof pr.catch === 'function') pr.catch(onAudioPlayBlocked);
+      } catch (e) { /* ignore */ }
+    };
+
+    a.addEventListener('ended', () => {
+      if (S.audioEl === a) {
+        S.audioEl = null;
+        if (L.current === line) L.current = null;
+        line.endedAt = Date.now();
+        const sub = document.getElementById('vs-subtitle');
+        if (sub) sub.style.display = 'none';
+        S.subtitleIdx = -1;
+        refreshLiveHint();
+        pumpLive();
+      }
+    }, { once: true });
+
+    if (a.readyState >= 1) begin();
+    else {
+      a.addEventListener('loadedmetadata', begin, { once: true });
+      setTimeout(begin, 900);
+    }
+  }
+
+  function pumpLive() {
+    const L = S.live;
+    if (!L || !L.active) return;
+    const v = getVideo();
+    if (!v || v.paused || v.ended) return;
+    if (S.audioEl && !S.audioEl.paused && !S.audioEl.ended) return;
+    const now = Date.now();
+    while (L.queue.length) {
+      const line = L.queue[0];
+      if (!line.audio && line.audioState !== 'error') return; // keep order; wait for the first pending line
+      L.queue.shift();
+      if (line.audioState === 'error' || !line.audio) continue;
+      if (now - line.createdAt > LIVE_MAX_AGE_MS) {
+        L.skipped++;
+        continue;
+      }
+      playLiveLine(line);
+      return;
+    }
+  }
+
+  async function startLiveSession(token) {
+    if (token !== S.abortToken) return;
+    S.auto = computeAutoTune([], S.meta);
+    const L = makeLiveState();
+    L.ratePct = S.settings.autoTune ? 0 : parsePct(S.settings.ttsSpeed);
+    L.autoRate = formatPct(L.ratePct);
+    if (S.auto) { S.auto.rate = L.autoRate; S.auto.pct = L.ratePct; S.auto.live = true; }
+    S.live = L;
+    S.chunks = [];
+
+    const v = ensureVideoHooks();
+    if (v) {
+      S.baseVolume = v.volume;
+      S.baseMuted = v.muted;
+      S.lastT = v.currentTime || 0;
+    }
+    S.ourMutedActive = false;
+    S.gainModeApplied = null;
+    S.currentFactor = 1;
+    S.sessionActive = true;
+    S.preparing = false;
+    S.playBlockedHintShown = false;
+    L.active = true;
+
+    ensureSubtitleEl();
+    setUi({
+      status: 'Canlı dublaj işləyir',
+      progress: 0.5,
+      hint: liveHintText(),
+      error: '',
+      btnText: 'Dublajı dayandır',
+      btnDisabled: false,
+    });
+    startTicker();
+    applyOriginalForState(v ? v.currentTime || 0 : 0, -1, false);
+    void ensureLiveCaptions();
+    L.pollTimer = setInterval(pollLiveCaptions, LIVE_POLL_MS);
+    pollLiveCaptions();
+    tick();
+  }
+
+  function disposeLive() {
+    const L = S.live;
+    if (!L) return;
+    try { if (L.pollTimer) clearInterval(L.pollTimer); } catch (e) { /* ignore */ }
+    L.active = false;
+    for (const line of L.lines || []) {
+      if (line && line.audio && line.audio.url) {
+        try { URL.revokeObjectURL(line.audio.url); } catch (e) { /* ignore */ }
+      }
+    }
+    S.live = null;
+    S.auto = null;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* start / stop                                                        */
   /* ------------------------------------------------------------------ */
 
@@ -1349,10 +1889,11 @@
   async function prepareAudioAndStart(token) {
     if (token !== S.abortToken) return;
     S.fillDone = 0;
+    const autoStartHint = autoSummary();
     setUi({
       status: 'Səsləndirmə hazırlanır…',
       progress: 0,
-      hint: 'Səsləndirmə: 0 / ' + S.chunks.length,
+      hint: 'Səsləndirmə: 0 / ' + S.chunks.length + (autoStartHint ? ' · ' + autoStartHint : ''),
       error: '',
       btnText: 'Hazırlanır…',
       btnDisabled: true,
@@ -1390,12 +1931,13 @@
     for (const c of S.chunks) c.played = false;
 
     ensureSubtitleEl();
+    const autoRunHint = autoSummary();
     setUi({
       status: 'İşləyir',
       btnText: 'Dublajı dayandır',
       btnDisabled: false,
       progress: readyCount / (S.chunks.length || 1),
-      hint: 'Səsləndirmə: ' + readyCount + ' / ' + S.chunks.length,
+      hint: 'Səsləndirmə: ' + readyCount + ' / ' + S.chunks.length + (autoRunHint ? ' · ' + autoRunHint : ''),
       error: '',
     });
     startTicker();
@@ -1426,6 +1968,12 @@
       if (token !== S.abortToken) return;
       if (meta && meta.videoId === vid) S.meta = meta;
 
+      // Live broadcasts have no full transcript up-front: dub caption windows as they appear.
+      if (isLiveNow()) {
+        await startLiveSession(token);
+        return;
+      }
+
       let plan = await loadPlan(vid);
       if (token !== S.abortToken) return;
 
@@ -1435,6 +1983,10 @@
         const tr = await requestTranscript(vid);
         if (token !== S.abortToken) return;
         if (!tr || !tr.ok || !Array.isArray(tr.segments) || !tr.segments.length) {
+          if (isLiveNow()) {
+            await startLiveSession(token);
+            return;
+          }
           throw new Error((tr && tr.error) || 'Bu videoda altyazı tapılmadı');
         }
         S.transcriptInfo = { lang: tr.lang || '', kind: tr.kind || '', source: tr.source || '' };
@@ -1478,10 +2030,14 @@
         played: false,
       }));
 
+      // per-video automatic tuning (voice + speech rate)
+      S.auto = computeAutoTune(S.chunks, S.meta);
+
       await prepareAudioAndStart(token);
     } catch (err) {
       if (token !== S.abortToken) return;
       console.warn('[Voice Studio]', err);
+      disposeLive();
       S.preparing = false;
       S.sessionActive = false;
       stopTicker();
@@ -1503,6 +2059,8 @@
     S.sessionActive = false;
     S.preparing = false;
     stopAudio();
+    disposeLive();
+    S.auto = null;
     const v = getVideo();
     if (v) resetOriginalToBase(v);
     hideSubtitleEl();
@@ -1532,6 +2090,7 @@
     S.meta = null;
     S.metaTries = 0;
     S.transcriptInfo = null;
+    S.auto = null;
     disposeChunkAudio();
     S.chunks = [];
     S.abortToken++;
@@ -1583,6 +2142,11 @@
           videoId: S.videoId,
           hasMeta: !!S.meta,
           chunks: S.chunks.length,
+          live: !!(S.live && S.live.active),
+          liveLines: S.live ? S.live.lines.length : 0,
+          auto: autoSummary(),
+          autoVoice: effectiveVoice(),
+          autoRate: effectiveRate(),
         });
         return;
       }
@@ -1603,6 +2167,24 @@
         return true;
       }
     });
+  } catch (e) { /* ignore */ }
+
+  // small hook for diagnostics / automated tests (isolated world only)
+  try {
+    window.__vsTest = {
+      state: S,
+      start: () => startDubbing(),
+      stop: () => stopDubbing({ user: true }),
+      forceLive: () => { if (S.meta) S.meta.isLive = true; },
+      computeAutoTune,
+      live: () => (S.live ? {
+        active: S.live.active, lines: S.live.lines.length, queue: S.live.queue.length,
+        current: S.live.current ? (S.live.current.dst || S.live.current.src) : '',
+        rate: S.live.autoRate, ratePct: S.live.ratePct, failed: S.live.failed, skipped: S.live.skipped,
+        lastDst: S.live.lines.length ? S.live.lines[S.live.lines.length - 1].dst : '',
+        tail: S.live.tailWords.join(' '),
+      } : null),
+    };
   } catch (e) { /* ignore */ }
 
   init();

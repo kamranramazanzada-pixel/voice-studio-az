@@ -4,6 +4,7 @@
 
   const DEFAULTS = {
     voice: 'az-AZ-BanuNeural',
+    autoTune: true,
     ttsSpeed: '0%',
     originalMode: 'duck',
     showSubtitles: true,
@@ -15,8 +16,12 @@
   const $ = (id) => document.getElementById(id);
   const el = {
     voice: $('voice'),
-    orig: $('orig'),
+    voiceSeg: $('voiceSeg'),
+    voiceButtons: Array.from(document.querySelectorAll('#voiceSeg .seg-btn')),
+    autoTune: $('autoTune'),
     speed: $('speed'),
+    speedNote: $('speedNote'),
+    orig: $('orig'),
     subs: $('subs'),
     engine: $('engine'),
     azureKey: $('azureKey'),
@@ -34,6 +39,7 @@
   function persist() {
     const next = Object.assign({}, settings, {
       voice: el.voice.value,
+      autoTune: !!el.autoTune.checked,
       originalMode: el.orig.value,
       ttsSpeed: el.speed.value,
       showSubtitles: !!el.subs.checked,
@@ -45,21 +51,39 @@
     chrome.storage.sync.set({ vsSettings: next }, () => { void chrome.runtime.lastError; });
   }
 
-  function applyToUi() {
-    el.voice.value = settings.voice;
-    el.orig.value = settings.originalMode;
-    el.speed.value = settings.ttsSpeed;
-    el.subs.checked = !!settings.showSubtitles;
-    el.engine.value = settings.engine === 'azure' ? 'azure' : 'free';
-    el.azureKey.value = settings.azureKey || '';
-    el.azureRegion.value = settings.azureRegion || '';
-    syncEngineBox();
+  function syncVoiceButtons() {
+    const current = el.voice.value;
+    for (const b of el.voiceButtons) {
+      const on = b.dataset.voice === current;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  function syncAutoTune() {
+    const on = !!el.autoTune.checked;
+    el.speed.disabled = on;
+    el.speedNote.hidden = !on;
   }
 
   function syncEngineBox() {
     const isAzure = el.engine.value === 'azure';
     el.azureBox.hidden = !isAzure;
     el.freeNote.hidden = isAzure;
+  }
+
+  function applyToUi() {
+    el.voice.value = settings.voice;
+    el.autoTune.checked = settings.autoTune !== false;
+    el.orig.value = settings.originalMode;
+    el.speed.value = settings.ttsSpeed;
+    el.subs.checked = !!settings.showSubtitles;
+    el.engine.value = settings.engine === 'azure' ? 'azure' : 'free';
+    el.azureKey.value = settings.azureKey || '';
+    el.azureRegion.value = settings.azureRegion || '';
+    syncVoiceButtons();
+    syncAutoTune();
+    syncEngineBox();
   }
 
   function load() {
@@ -71,14 +95,25 @@
     });
   }
 
+  function onSettingChanged(key) {
+    if (!loaded) return;
+    if (key === 'engine') syncEngineBox();
+    if (key === 'voice') syncVoiceButtons();
+    if (key === 'autoTune') syncAutoTune();
+    persist();
+    if (key === 'azureRegion') el.azureRegion.value = settings.azureRegion;
+    refreshStatus();
+  }
+
   function bind() {
-    for (const key of ['voice', 'orig', 'speed', 'subs', 'engine', 'azureKey', 'azureRegion']) {
-      el[key].addEventListener('change', () => {
+    for (const key of ['voice', 'autoTune', 'orig', 'speed', 'subs', 'engine', 'azureKey', 'azureRegion']) {
+      el[key].addEventListener('change', () => onSettingChanged(key));
+    }
+    for (const b of el.voiceButtons) {
+      b.addEventListener('click', () => {
         if (!loaded) return;
-        if (key === 'engine') syncEngineBox();
-        persist();
-        if (key === 'azureRegion') el.azureRegion.value = settings.azureRegion;
-        refreshStatus();
+        el.voice.value = b.dataset.voice;
+        onSettingChanged('voice');
       });
     }
   }
@@ -138,7 +173,11 @@
       return;
     }
     if (res.active) {
-      setStatus('Dublaj işləyir — ' + (res.chunks || 0) + ' seqment', 'on');
+      if (res.live) {
+        setStatus('Canlı dublaj işləyir — ' + (res.liveLines || 0) + ' sətir', 'on');
+      } else {
+        setStatus('Dublaj işləyir — ' + (res.chunks || 0) + ' seqment' + (res.auto ? ' · ' + res.auto : ''), 'on');
+      }
       return;
     }
     if (res.error) {
