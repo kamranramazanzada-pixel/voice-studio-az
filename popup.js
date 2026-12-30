@@ -77,6 +77,7 @@
         if (!loaded) return;
         if (key === 'engine') syncEngineBox();
         persist();
+        if (key === 'azureRegion') el.azureRegion.value = settings.azureRegion;
         refreshStatus();
       });
     }
