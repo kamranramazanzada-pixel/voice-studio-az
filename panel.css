@@ -1,0 +1,329 @@
+/* Voice Studio — in-page panel + subtitle overlay (all rules scoped) */
+
+#vs-panel-root {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 2147483600;
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.35;
+  text-align: left;
+  color-scheme: dark;
+}
+
+#vs-panel-root *,
+#vs-panel-root *::before,
+#vs-panel-root *::after {
+  box-sizing: border-box;
+}
+
+#vs-panel-root .vs-panel {
+  width: 276px;
+  background: linear-gradient(160deg, rgba(21, 23, 40, 0.97), rgba(12, 14, 26, 0.97));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(109, 94, 252, 0.14);
+  color: #eef0f8;
+  overflow: hidden;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 12px;
+  transition: width 0.15s ease;
+}
+
+#vs-panel-root .vs-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  background: linear-gradient(90deg, rgba(109, 94, 252, 0.28), rgba(56, 189, 248, 0.1));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  user-select: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+#vs-panel-root .vs-head:active {
+  cursor: grabbing;
+}
+
+#vs-panel-root .vs-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #6d5efc, #38bdf8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  flex: 0 0 auto;
+  box-shadow: 0 4px 12px rgba(109, 94, 252, 0.4);
+}
+
+#vs-panel-root .vs-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  letter-spacing: 0.2px;
+  color: #f5f6ff;
+  white-space: nowrap;
+}
+
+#vs-panel-root .vs-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(56, 189, 248, 0.18);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  letter-spacing: 0.4px;
+}
+
+#vs-panel-root .vs-icon-btn {
+  margin-left: auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-family: inherit;
+  transition: background 0.12s ease;
+}
+
+#vs-panel-root .vs-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+#vs-panel-root .vs-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+#vs-panel-root .vs-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #c7d2fe;
+  min-height: 16px;
+}
+
+#vs-panel-root .vs-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #818cf8;
+  box-shadow: 0 0 8px #818cf8;
+  flex: 0 0 auto;
+}
+
+#vs-panel-root .vs-status.vs-status-error {
+  color: #fca5a5;
+}
+
+#vs-panel-root .vs-status.vs-status-error::before {
+  background: #f87171;
+  box-shadow: 0 0 8px #f87171;
+}
+
+#vs-panel-root .vs-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+#vs-panel-root .vs-bar-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #6d5efc, #38bdf8);
+  transition: width 0.25s ease;
+}
+
+#vs-panel-root .vs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #9aa4c2;
+}
+
+#vs-panel-root .vs-row label {
+  color: #9aa4c2;
+  font-size: 12px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+#vs-panel-root select {
+  flex: 0 1 auto;
+  max-width: 164px;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.07);
+  color: #eef0f8;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+  cursor: pointer;
+  margin: 0;
+  height: auto;
+  text-transform: none;
+}
+
+#vs-panel-root select:focus-visible {
+  border-color: #818cf8;
+}
+
+#vs-panel-root select option {
+  background: #171a2c;
+  color: #eef0f8;
+}
+
+#vs-panel-root .vs-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #cbd5e1;
+  cursor: pointer;
+  user-select: none;
+  margin: 0;
+}
+
+#vs-panel-root .vs-check input {
+  accent-color: #6d5efc;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+
+#vs-panel-root .vs-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #6d5efc, #4f46e5 55%, #0ea5e9);
+  cursor: pointer;
+  font-family: inherit;
+  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.35);
+  transition: transform 0.08s ease, filter 0.15s ease, opacity 0.15s ease;
+  letter-spacing: 0.1px;
+  line-height: 1.2;
+  margin: 0;
+  text-transform: none;
+  height: auto;
+  min-height: 0;
+}
+
+#vs-panel-root .vs-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+#vs-panel-root .vs-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+#vs-panel-root .vs-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+  box-shadow: none;
+}
+
+#vs-panel-root .vs-btn.vs-stop {
+  background: linear-gradient(135deg, #f43f5e, #dc2626);
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.3);
+}
+
+#vs-panel-root .vs-hint {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #8b94b3;
+  word-break: break-word;
+}
+
+#vs-panel-root .vs-hint.vs-error {
+  color: #fca5a5;
+}
+
+#vs-panel-root .vs-hint:empty {
+  display: none;
+}
+
+/* collapsed state */
+#vs-panel-root.vs-collapsed .vs-panel {
+  width: auto;
+}
+
+#vs-panel-root.vs-collapsed .vs-body,
+#vs-panel-root.vs-collapsed .vs-badge {
+  display: none;
+}
+
+#vs-panel-root.vs-collapsed .vs-head {
+  border-bottom: none;
+  padding: 6px 8px 6px 10px;
+  gap: 6px;
+}
+
+#vs-panel-root.vs-collapsed .vs-title {
+  font-size: 12px;
+}
+
+#vs-panel-root.vs-collapsed .vs-icon-btn {
+  margin-left: 6px;
+}
+
+/* ------------------------- AZ subtitle overlay ------------------------- */
+
+.vs-subtitle {
+  position: absolute;
+  left: 50%;
+  bottom: 74px;
+  transform: translateX(-50%);
+  max-width: 84%;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.74);
+  color: #fff;
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+  font-size: clamp(14px, 2.1vw, 26px) !important;
+  font-weight: 600 !important;
+  line-height: 1.35 !important;
+  text-align: center;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  z-index: 70;
+  pointer-events: none;
+  white-space: pre-wrap;
+  display: none;
+  letter-spacing: 0.1px;
+}
+
+.vs-subtitle.vs-subtitle-fixed {
+  position: fixed;
+  bottom: 96px;
+  z-index: 2147483500;
+}
