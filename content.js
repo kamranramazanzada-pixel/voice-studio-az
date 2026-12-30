@@ -323,6 +323,33 @@
     return core.length >= 2;
   }
 
+  // Cleans text right before sending it to the neural voice so the speech sounds
+  // natural and intelligible: drops stage directions/sound tags, turns symbols into
+  // spoken words and removes punctuation noise that makes TTS pause oddly.
+  function sanitizeForSpeech(text) {
+    let s = String(text || '');
+    s = s.replace(/\u00a0/g, ' ');
+    s = s.replace(/\[[^\]]{0,60}\]/g, ' ');
+    s = s.replace(/\((?:music|applause|laughter|singing|cheering|inaudible|sighs?|laughs?|coughs?|müsiqi|alqış|gülüş)[^)]{0,40}\)/gi, ' ');
+    s = s.replace(/[♪♫🎵🎶♩#*_`~^|<>{}]/g, ' ');
+    s = s.replace(/&/g, ' və ');
+    s = s.replace(/%/g, ' faiz ');
+    s = s.replace(/[℃º]/g, ' dərəcə ');
+    s = s.replace(/€/g, ' avro ');
+    s = s.replace(/\$/g, ' dollar ');
+    s = s.replace(/₼/g, ' manat ');
+    s = s.replace(/№/g, ' nömrə ');
+    s = s.replace(/…+/g, ', ');
+    s = s.replace(/\.{2,}/g, ', ');
+    s = s.replace(/([!?])\1+/g, '$1');
+    s = s.replace(/,{2,}/g, ',');
+    s = s.replace(/[—–]/g, ', ');
+    s = s.replace(/\s+([,.;:!?])/g, '$1');
+    s = s.replace(/[,;:]+(?=\s*$)/, '');
+    s = s.replace(/\s{2,}/g, ' ').trim();
+    return s;
+  }
+
   function mergeSegments(segments) {
     const sorted = (segments || [])
       .filter((s) => s && isFinite(s.start) && isFinite(s.end) && s.end > s.start && s.text)
@@ -893,7 +920,8 @@
       azureKey: S.settings.azureKey,
       azureRegion: S.settings.azureRegion,
     };
-    const key = audioCacheKey(c.dst, cfg);
+    const speakText = sanitizeForSpeech(c.dst) || c.dst;
+    const key = audioCacheKey(speakText, cfg);
 
     c.loadingPromise = (async () => {
       try {
@@ -903,7 +931,7 @@
           try {
             r = await chrome.runtime.sendMessage({
               type: 'tts',
-              text: c.dst,
+              text: speakText,
               voice: cfg.voice,
               rate: cfg.rate,
               engine: cfg.engine,
