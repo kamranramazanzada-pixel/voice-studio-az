@@ -19,9 +19,20 @@ Video **oynayarkən** işləyir; fasilə verəndə, geri/irəli çəkəndə və 
 
 ---
 
+## Paylaşım və yükləmə linkləri
+
+- **GitHub repo:** https://github.com/kamranramazanzada-pixel/voice-studio-az
+- **Birbaşa ZIP yükləmə (ən asan):** https://github.com/kamranramazanzada-pixel/voice-studio-az/releases/latest/download/Voice-Studio-AZ-v1.0.0.zip
+- **GitHub arxiv ZIP:** https://github.com/kamranramazanzada-pixel/voice-studio-az/archive/refs/heads/main.zip
+- **git ilə:** `git clone https://github.com/kamranramazanzada-pixel/voice-studio-az.git`
+
+Linki açan istənilən şəxs yuxarıdakı ZIP-i yükləyib aşağıdakı qaydada quraşdıra bilər.
+
+---
+
 ## Quraşdırma (bir dəfə)
 
-**A) GitHub-dan yükləmə:** bu repozitoriyanı `git clone` edin (və ya **Code → Download ZIP** edib açın). Qovluğun adı `Voice Studio AZ`-dır.
+**A) Yükləmə:** yuxarıdakı **Birbaşa ZIP yükləmə** linkindən `Voice-Studio-AZ-v1.0.0.zip` faylını endirin və bir qovluğa açın (məsələn, Sənədlər). İçində `Voice Studio AZ` qovluğu olacaq. (`git clone` etsəniz də eyni qovluq alınır.)
 
 **B) Chrome-a əlavə etmə:**
 
