@@ -353,6 +353,66 @@ select:disabled {
   cursor: default;
 }
 
+.vol-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 2px 0 0;
+}
+
+.vol-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.vol-head label {
+  color: #b6bfdc;
+}
+
+.vol-val {
+  color: #ffd400;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vol-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+  --vs-fill: 12%;
+}
+
+.vol-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #ffd400 0%, #ffd400 var(--vs-fill), rgba(255, 255, 255, 0.22) var(--vs-fill), rgba(255, 255, 255, 0.22) 100%);
+}
+
+.vol-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.vol-range:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .foot {
   font-size: 11px;
   line-height: 1.5;

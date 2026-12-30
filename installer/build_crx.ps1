@@ -1,10 +1,10 @@
 # Builds a CRX3 package + update.xml for Voice Studio AZ (self-hosted, force-install via policy).
-# Usage: powershell -ExecutionPolicy Bypass -File build_crx.ps1 -ExtDir <unpacked ext dir> -OutDir <output dir> [-KeyXml <key.xml>] [-Version 1.0.0]
+# Usage: powershell -ExecutionPolicy Bypass -File build_crx.ps1 -ExtDir <unpacked ext dir> -OutDir <output dir> [-KeyXml <key.xml>] [-Version 1.2.0]
 param(
   [Parameter(Mandatory=$true)][string]$ExtDir,
   [Parameter(Mandatory=$true)][string]$OutDir,
   [string]$KeyXml = "",
-  [string]$Version = "1.1.0",
+  [string]$Version = "1.2.0",
   [string]$CrxName = "voice-studio-az.crx",
   [string]$BaseUrl = "https://kamranramazanzada-pixel.github.io/voice-studio-az"
 )

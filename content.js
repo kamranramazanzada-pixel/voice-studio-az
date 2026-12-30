@@ -22,15 +22,20 @@
     autoTune: true,
     ttsSpeed: '0%',
     originalMode: 'duck',
+    originalVolume: 12,
     showSubtitles: true,
+    subtitleMode: 'az',
+    subtitleSize: 'm',
+    subtitleBg: 'dark',
     engine: 'free',
     azureKey: '',
     azureRegion: '',
   };
   const VOICE_BANU = 'az-AZ-BanuNeural';
   const VOICE_BABEK = 'az-AZ-BabekNeural';
-  const DUCK_LEVEL = 0.12;
+  const DEFAULT_ORIGINAL_VOLUME = 12;
   const MAX_RATE = 1.5;
+  const PREP_STAGES = ['Altyazılar hazırlanır…', 'Keşdən yüklənir…', 'Tərcümə olunur…', 'Səsləndirmə hazırlanır…'];
   const PRELOAD = 4;
   const PLAN_VERSION = 1;
   const PLAN_PREFIX = 'plan:v' + PLAN_VERSION + ':';
@@ -44,6 +49,12 @@
     transcriptInfo: null,
     navToken: 0,
     panelShown: false,
+    menuOpen: false,
+    eta: null,            // preparation stage timing for the ETA pill
+    prevOrigMode: 'duck', // last non-mute original mode (speaker toggle)
+    saveTimer: 0,
+    pendingPatch: null,
+    unsavedPatch: null, // local settings writes awaiting their storage.onChanged echo
 
     auto: null,      // per-video automatic tuning (voice + rate)
     live: null,      // live-stream state (DOM-caption dubbing)
@@ -547,94 +558,215 @@
   /* UI: floating panel & subtitles                                      */
   /* ------------------------------------------------------------------ */
 
+  function svgIcon(inner, cls) {
+    return '<svg class="' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+  }
+
+  // Places the panel inside #movie_player (so it stays visible in fullscreen) or falls back
+  // to a fixed position on <html> while the player does not exist yet.
+  function ensurePanelMounted() {
+    const root = els.root;
+    if (!root) return;
+    const player = document.querySelector('#movie_player');
+    if (player) {
+      if (root.parentNode !== player) {
+        try { player.appendChild(root); } catch (e) { /* ignore */ }
+      }
+      let pos = 'relative';
+      try { pos = getComputedStyle(player).position; } catch (e) { /* ignore */ }
+      root.classList.toggle('vs-inplayer-fixed', !pos || pos === 'static');
+    } else {
+      if (root.parentNode !== document.documentElement) document.documentElement.appendChild(root);
+      root.classList.add('vs-inplayer-fixed');
+    }
+  }
+
   function buildPanel() {
     const root = document.createElement('div');
     root.id = 'vs-panel-root';
     root.innerHTML = [
-      '<div class="vs-panel" id="vs-panel" role="region" aria-label="Voice Studio AZ">',
-      '  <div class="vs-head">',
-      '    <div class="vs-logo" aria-hidden="true">',
-      '      <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 10v4h3v-4H3zm5-5v14h3V5H8zm5 3v8h3V8h-3zm5 3v2h2v-2h-2z"/></svg>',
-      '    </div>',
-      '    <div class="vs-title">Voice Studio AZ</div>',
-      '    <span class="vs-badge">AZ</span>',
-      '    <button class="vs-icon-btn" id="vs-min" type="button" title="Yığcamlaşdır / Aç" aria-label="Yığcamlaşdır">–</button>',
+      '<div class="vs-pill" id="vs-panel" role="region" aria-label="Voice Studio AZ">',
+      '  <button class="vs-chip" id="vs-chip" type="button" aria-haspopup="true" aria-expanded="false" title="Voice Studio AZ">',
+      '    <span class="vs-spin" id="vs-spin" aria-hidden="true" hidden></span>',
+      '    <span class="vs-logo" id="vs-logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 10v4h3v-4H3zm5-5v14h3V5H8zm5 3v8h3V8h-3zm5 3v2h2v-2h-2z"/></svg></span>',
+      '    <span class="vs-chip-text" id="vs-status">Yüklənir…</span>',
+      '    <svg class="vs-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+      '  </button>',
+      '  <span class="vs-div" aria-hidden="true"></span>',
+      '  <button class="vs-ibtn vs-playbtn" id="vs-btn" type="button" aria-pressed="false" title="Dublajı başlat" aria-label="Dublajı başlat">',
+      '    ' + svgIcon('<path d="M8.5 5.8v12.4l10.2-6.2L8.5 5.8z" fill="currentColor"/>', 'vs-ic-play'),
+      '    ' + svgIcon('<rect x="6.5" y="6.5" width="11" height="11" rx="2.2" fill="currentColor"/>', 'vs-ic-stop'),
+      '    <span class="vs-sr" id="vs-btn-label">Dublajı başlat</span>',
+      '  </button>',
+      '  <button class="vs-ibtn vs-lit" id="vs-sparkle" type="button" aria-pressed="true" title="Avtomatik tənzimləmə" aria-label="Avtomatik tənzimləmə">' +
+        svgIcon('<path d="M11 3.5l1.7 4.6 4.6 1.7-4.6 1.7L11 16.1l-1.7-4.6-4.6-1.7 4.6-1.7L11 3.5z"/><path d="M18.5 14.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z"/>') + '</button>',
+      '  <button class="vs-ibtn vs-lit" id="vs-cc" type="button" aria-pressed="true" title="Altyazılar" aria-label="Altyazılar">' +
+        svgIcon('<rect x="3" y="5" width="18" height="14" rx="3.5"/><path d="M10.3 10.1a2.7 2.7 0 100 3.8M17.2 10.1a2.7 2.7 0 100 3.8"/>') + '</button>',
+      '  <button class="vs-ibtn" id="vs-mute" type="button" aria-pressed="false" title="Orijinal səsi söndür" aria-label="Orijinal səsi söndür">',
+      '    ' + svgIcon('<path d="M4 9.5v5h3.2L12 18.5v-13L7.2 9.5H4z"/><path d="M15.5 9.2a4 4 0 010 5.6"/><path d="M18 6.8a7.4 7.4 0 010 10.4"/>', 'vs-ic-vol'),
+      '    ' + svgIcon('<path d="M4 9.5v5h3.2L12 18.5v-13L7.2 9.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>', 'vs-ic-muteicon'),
+      '  </button>',
+      '  <button class="vs-ibtn" id="vs-more" type="button" aria-haspopup="true" aria-expanded="false" title="Ətraflı parametrlər" aria-label="Ətraflı parametrlər">' +
+        svgIcon('<circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/>') + '</button>',
+      '</div>',
+      '<div class="vs-menu" id="vs-menu" role="dialog" aria-label="Voice Studio AZ parametrləri" hidden>',
+      '  <div class="vs-mrow vs-main">',
+      '    <span class="vs-mtitle">Video dublajı</span>',
+      '    <label class="vs-switch" title="Dublajı başlat / dayandır">',
+      '      <input type="checkbox" id="vs-dub-toggle" aria-label="Video dublajı">',
+      '      <span class="vs-track" aria-hidden="true"><span class="vs-knob"></span></span>',
+      '      <span class="vs-switch-state" id="vs-dub-state">Qapalı</span>',
+      '    </label>',
       '  </div>',
-      '  <div class="vs-body" id="vs-body">',
-      '    <div class="vs-status" id="vs-status">Yüklənir…</div>',
-      '    <div class="vs-bar" id="vs-bar"><div class="vs-bar-fill" id="vs-bar-fill"></div></div>',
-      '    <div class="vs-row">',
-      '      <label for="vs-voice">Səs</label>',
-      '      <select id="vs-voice">',
-      '        <option value="az-AZ-BanuNeural">Banu (qadın)</option>',
-      '        <option value="az-AZ-BabekNeural">Babek (kişi)</option>',
-      '        <option value="auto">Avtomatik (videoya görə)</option>',
-      '      </select>',
-      '    </div>',
-      '    <div class="vs-row">',
-      '      <label for="vs-orig">Orijinal səs</label>',
-      '      <select id="vs-orig">',
-      '        <option value="duck">Azaldılmış (tövsiyə)</option>',
-      '        <option value="mute">Səssiz</option>',
-      '        <option value="auto">Ağıllı</option>',
-      '        <option value="off">Qarışıq</option>',
-      '      </select>',
-      '    </div>',
-      '    <label class="vs-check" for="vs-sub"><input type="checkbox" id="vs-sub" checked><span>AZ altyazıları göstər</span></label>',
-      '    <button class="vs-btn" id="vs-btn" type="button">Dublajı başlat</button>',
-      '    <div class="vs-hint" id="vs-hint"></div>',
+      '  <div class="vs-bar" id="vs-bar"><div class="vs-bar-fill" id="vs-bar-fill"></div></div>',
+      '  <div class="vs-langs">',
+      '    <span class="vs-lang" id="vs-lang-src" title="Mənbə dil">Mənbə dil</span>',
+      '    <span class="vs-lang-arrow" aria-hidden="true">›</span>',
+      '    <span class="vs-lang" id="vs-lang-dst">Azərbaycanca</span>',
       '  </div>',
+      '  <div class="vs-mrow vs-volrow">',
+      '    <div class="vs-volhead"><label class="vs-vol-label" id="vs-vol-label" for="vs-volume">Orijinal səsin həcmi: %12</label></div>',
+      '    <input class="vs-range" id="vs-volume" type="range" min="0" max="100" step="1" value="12" aria-label="Orijinal səsin həcmi">',
+      '  </div>',
+      '  <div class="vs-mrow">',
+      '    <span class="vs-mtitle">Altyazılar</span>',
+      '    <label class="vs-switch" title="Altyazıları göstər / gizlət">',
+      '      <input type="checkbox" id="vs-sub" aria-label="Altyazılar">',
+      '      <span class="vs-track" aria-hidden="true"><span class="vs-knob"></span></span>',
+      '      <span class="vs-switch-state" id="vs-sub-state">Açıq</span>',
+      '    </label>',
+      '  </div>',
+      '  <div class="vs-mrow vs-subrow">',
+      '    <span class="vs-mlabel">Dil</span>',
+      '    <span class="vs-select-wrap"><select class="vs-select" id="vs-submode" title="Altyazı növü" aria-label="Altyazı dili">',
+      '      <option value="az">Azərbaycanca (AI)</option>',
+      '      <option value="original">Video dili (YouTube CC)</option>',
+      '    </select></span>',
+      '  </div>',
+      '  <div class="vs-design-wrap">',
+      '    <button class="vs-linkrow" id="vs-design-btn" type="button" aria-expanded="false" aria-controls="vs-design-flyout">',
+      '      <span class="vs-mtitle">Tasarım</span><span class="vs-chev-r" aria-hidden="true">›</span>',
+      '    </button>',
+      '    <div class="vs-flyout" id="vs-design-flyout" hidden>',
+      '      <div class="vs-fly-title">Ölçü</div>',
+      '      <div class="vs-seg" id="vs-size-seg" role="group" aria-label="Altyazı ölçüsü">',
+      '        <button type="button" class="vs-seg-btn" data-size="s">Kiçik</button>',
+      '        <button type="button" class="vs-seg-btn" data-size="m">Orta</button>',
+      '        <button type="button" class="vs-seg-btn" data-size="l">Böyük</button>',
+      '      </div>',
+      '      <div class="vs-fly-title">Arxa plan</div>',
+      '      <div class="vs-seg" id="vs-bg-seg" role="group" aria-label="Altyazı arxa planı">',
+      '        <button type="button" class="vs-seg-btn" data-bg="clear">Şəffaf</button>',
+      '        <button type="button" class="vs-seg-btn" data-bg="dark">Qaranlıq</button>',
+      '      </div>',
+      '    </div>',
+      '  </div>',
+      '  <div class="vs-hint" id="vs-hint"></div>',
       '</div>',
     ].join('\n');
-    document.documentElement.appendChild(root);
 
     els.root = root;
     els.panel = root.querySelector('#vs-panel');
-    els.body = root.querySelector('#vs-body');
+    els.pill = els.panel;
+    els.chip = root.querySelector('#vs-chip');
     els.status = root.querySelector('#vs-status');
+    els.spin = root.querySelector('#vs-spin');
+    els.logo = root.querySelector('#vs-logo');
+    els.btn = root.querySelector('#vs-btn');
+    els.btnLabel = root.querySelector('#vs-btn-label');
+    els.sparkle = root.querySelector('#vs-sparkle');
+    els.cc = root.querySelector('#vs-cc');
+    els.mute = root.querySelector('#vs-mute');
+    els.more = root.querySelector('#vs-more');
+    els.menu = root.querySelector('#vs-menu');
+    els.dubToggle = root.querySelector('#vs-dub-toggle');
+    els.dubState = root.querySelector('#vs-dub-state');
     els.bar = root.querySelector('#vs-bar');
     els.barFill = root.querySelector('#vs-bar-fill');
-    els.voice = root.querySelector('#vs-voice');
-    els.orig = root.querySelector('#vs-orig');
+    els.langSrc = root.querySelector('#vs-lang-src');
+    els.langDst = root.querySelector('#vs-lang-dst');
+    els.vol = root.querySelector('#vs-volume');
+    els.volLabel = root.querySelector('#vs-vol-label');
     els.sub = root.querySelector('#vs-sub');
-    els.btn = root.querySelector('#vs-btn');
+    els.subState = root.querySelector('#vs-sub-state');
+    els.subMode = root.querySelector('#vs-submode');
+    els.designBtn = root.querySelector('#vs-design-btn');
+    els.flyout = root.querySelector('#vs-design-flyout');
+    els.sizeSeg = root.querySelector('#vs-size-seg');
+    els.bgSeg = root.querySelector('#vs-bg-seg');
     els.hint = root.querySelector('#vs-hint');
-    els.min = root.querySelector('#vs-min');
 
-    els.min.addEventListener('click', () => {
-      root.classList.toggle('vs-collapsed');
+    // Keep YouTube's player shortcuts (click / k / space / arrows / wheel) away from our UI.
+    for (const ev of ['click', 'mousedown', 'mouseup', 'dblclick', 'pointerdown', 'pointerup', 'wheel', 'keyup', 'keypress', 'input', 'change', 'touchstart', 'touchend', 'contextmenu']) {
+      root.addEventListener(ev, (e) => { e.stopPropagation(); });
+    }
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && S.menuOpen) {
+        closeMenu();
+        e.preventDefault();
+      }
+      e.stopPropagation();
     });
 
-    els.voice.addEventListener('change', () => {
-      saveSettings({ voice: els.voice.value });
-    });
-    els.orig.addEventListener('change', () => {
-      saveSettings({ originalMode: els.orig.value });
-    });
-    els.sub.addEventListener('change', () => {
-      saveSettings({ showSubtitles: !!els.sub.checked });
-    });
+    els.chip.addEventListener('click', () => toggleMenu());
+    els.more.addEventListener('click', () => toggleMenu());
     els.btn.addEventListener('click', () => {
       if (S.sessionActive || S.preparing) stopDubbing({ user: true });
       else startDubbing();
     });
+    els.sparkle.addEventListener('click', () => {
+      saveSettings({ autoTune: !S.settings.autoTune });
+    });
+    els.cc.addEventListener('click', () => {
+      saveSettings({ showSubtitles: !S.settings.showSubtitles });
+    });
+    els.mute.addEventListener('click', () => {
+      const cur = S.settings.originalMode;
+      if (cur === 'mute') {
+        saveSettings({ originalMode: S.prevOrigMode && S.prevOrigMode !== 'mute' ? S.prevOrigMode : 'duck' });
+      } else {
+        S.prevOrigMode = cur;
+        saveSettings({ originalMode: 'mute' });
+      }
+    });
+    els.dubToggle.addEventListener('change', () => {
+      if (els.dubToggle.checked) startDubbing();
+      else stopDubbing({ user: true });
+      renderUi();
+    });
+    els.sub.addEventListener('change', () => {
+      saveSettings({ showSubtitles: !!els.sub.checked });
+    });
+    els.vol.addEventListener('input', onVolumeSliderInput);
+    els.vol.addEventListener('change', flushSettingsSoon);
+    els.subMode.addEventListener('change', () => {
+      saveSettings({ subtitleMode: els.subMode.value === 'original' ? 'original' : 'az' });
+    });
+    els.designBtn.addEventListener('click', () => toggleFlyout());
+    els.sizeSeg.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest ? e.target.closest('[data-size]') : null;
+      if (b) saveSettings({ subtitleSize: b.dataset.size });
+    });
+    els.bgSeg.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest ? e.target.closest('[data-bg]') : null;
+      if (b) saveSettings({ subtitleBg: b.dataset.bg });
+    });
 
+    ensurePanelMounted();
     applySettingsToPanel();
   }
 
   function applySettingsToPanel() {
-    if (!els.voice) return;
-    try {
-      els.voice.value = S.settings.voice;
-      els.orig.value = S.settings.originalMode;
-      els.sub.checked = !!S.settings.showSubtitles;
-    } catch (e) { /* ignore */ }
+    if (!els.panel) return;
+    if (S.settings.originalMode !== 'mute') S.prevOrigMode = S.settings.originalMode;
+    applySubtitleStyle();
+    renderUi();
   }
 
   function showPanel() {
     if (!els.root) buildPanel();
     if (!els.root) return;
-    if (!els.root.parentNode) document.documentElement.appendChild(els.root);
+    ensurePanelMounted();
     els.root.style.display = '';
     S.panelShown = true;
   }
@@ -642,22 +774,255 @@
   function hidePanel() {
     if (els.root) els.root.style.display = 'none';
     S.panelShown = false;
+    closeMenu();
     hideSubtitleEl();
+  }
+
+  /* ------------------------- dropdown menu ------------------------- */
+
+  function toggleMenu(force) {
+    if (!els.menu) return;
+    const open = typeof force === 'boolean' ? force : els.menu.hidden;
+    if (open) openMenu();
+    else closeMenu();
+  }
+
+  function openMenu() {
+    if (!els.menu) return;
+    els.menu.hidden = false;
+    els.root.classList.add('vs-menu-open');
+    els.more.setAttribute('aria-expanded', 'true');
+    els.chip.setAttribute('aria-expanded', 'true');
+    S.menuOpen = true;
+  }
+
+  function closeMenu() {
+    if (!els.menu) return;
+    els.menu.hidden = true;
+    closeFlyout();
+    els.root.classList.remove('vs-menu-open');
+    els.more.setAttribute('aria-expanded', 'false');
+    els.chip.setAttribute('aria-expanded', 'false');
+    S.menuOpen = false;
+  }
+
+  function toggleFlyout(force) {
+    if (!els.flyout) return;
+    const open = typeof force === 'boolean' ? force : els.flyout.hidden;
+    if (!open) {
+      closeFlyout();
+      return;
+    }
+    els.flyout.hidden = false;
+    els.flyout.classList.remove('vs-flyout-left', 'vs-flyout-in');
+    els.designBtn.setAttribute('aria-expanded', 'true');
+    positionFlyout();
+  }
+
+  function closeFlyout() {
+    if (!els.flyout) return;
+    els.flyout.hidden = true;
+    els.flyout.classList.remove('vs-flyout-left', 'vs-flyout-in');
+    if (els.designBtn) els.designBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  // Opens the flyout to the right when there is room, otherwise flips it to the left.
+  function positionFlyout() {
+    if (!els.flyout || els.flyout.hidden) return;
+    const m = 8;
+    let r = els.flyout.getBoundingClientRect();
+    if (r.right > window.innerWidth - m) {
+      els.flyout.classList.add('vs-flyout-left');
+      r = els.flyout.getBoundingClientRect();
+      if (r.left < m) {
+        els.flyout.classList.remove('vs-flyout-left');
+        els.flyout.classList.add('vs-flyout-in');
+      }
+    }
+  }
+
+  function onDocPointerDown(e) {
+    if (!S.menuOpen || !els.root) return;
+    if (els.root.contains(e.target)) return;
+    closeMenu();
+  }
+
+  function onDocKeyDownCapture(e) {
+    if (e.key === 'Escape' && S.menuOpen) closeMenu();
+  }
+
+  /* ------------------------- settings helpers ------------------------- */
+
+  function saveSettingsSoon(patch, ms) {
+    S.pendingPatch = Object.assign({}, S.pendingPatch || {}, patch || {});
+    if (S.saveTimer) clearTimeout(S.saveTimer);
+    S.saveTimer = setTimeout(() => {
+      S.saveTimer = 0;
+      const p = S.pendingPatch || {};
+      S.pendingPatch = null;
+      saveSettings(p);
+    }, ms || 150);
+  }
+
+  function flushSettingsSoon() {
+    if (!S.saveTimer) return;
+    clearTimeout(S.saveTimer);
+    S.saveTimer = 0;
+    const p = S.pendingPatch || {};
+    S.pendingPatch = null;
+    saveSettings(p);
+  }
+
+  function updateVolumeUi(val) {
+    const v = clamp(Math.round(Number(val) || 0), 0, 100);
+    if (els.volLabel) els.volLabel.textContent = 'Orijinal səsin həcmi: %' + v;
+    if (els.vol) els.vol.style.setProperty('--vs-fill', v + '%');
+    return v;
+  }
+
+  function onVolumeSliderInput() {
+    if (!els.vol) return;
+    const val = clamp(Math.round(Number(els.vol.value) || 0), 0, 100);
+    S.settings.originalVolume = val;
+    updateVolumeUi(val);
+    if (S.sessionActive) {
+      const v = getVideo();
+      const t = v ? v.currentTime || 0 : 0;
+      const idx = S.live && S.live.active ? -1 : (v ? findChunkIndex(t) : -1);
+      const a = S.audioEl;
+      const playing = !!(a && !a.paused && !a.ended);
+      applyOriginalForState(t, idx, playing);
+    }
+    saveSettingsSoon({ originalVolume: val }, 150);
+  }
+
+  /* ------------------------- status / ETA ------------------------- */
+
+  function isBusy() {
+    return !!(S.sessionActive || S.preparing);
+  }
+
+  function calcEtaSeconds() {
+    const u = S.ui;
+    const eta = S.eta;
+    const total = (eta && eta.total) || S.chunks.length;
+    if (!total || !eta || !eta.startedAt) return null;
+    const elapsed = Math.max(0, (Date.now() - eta.startedAt) / 1000);
+    if (u.status === 'Tərcümə olunur…') {
+      const done = clamp(Number(u.progress) || 0, 0, 1) * total;
+      if (done < 1) return null;
+      return Math.max(0, total - done) * (elapsed / done);
+    }
+    if (u.status === 'Səsləndirmə hazırlanır…' || u.status === 'Keşdən yüklənir…') {
+      let ready = 0;
+      for (const c of S.chunks) if (c && c.audioState === 'ready') ready++;
+      if (ready < 1) return null;
+      return Math.max(0, total - ready) * (elapsed / ready);
+    }
+    return null;
+  }
+
+  function formatEta(sec) {
+    if (sec == null || !isFinite(sec)) return '';
+    if (sec < 60) return '<1 dəq qaldı';
+    return '~' + Math.max(1, Math.round(sec / 60)) + ' dəq qaldı';
+  }
+
+  function pillStatusText() {
+    const u = S.ui;
+    const raw = u.status || '';
+    if (!raw) return 'Hazır';
+    if (u.error || raw === 'Xəta') return raw;
+    if (S.sessionActive) {
+      if (S.live && S.live.active) {
+        return 'Canlı dublaj işləyir · ' + (S.live.lines ? S.live.lines.length : 0) + ' sətir';
+      }
+      if (raw === 'İşləyir' || raw === 'Canlı dublaj işləyir') return 'Dublaj işləyir';
+      return raw;
+    }
+    if (S.preparing) {
+      const base = raw.replace(/…\s*$/, '');
+      const eta = formatEta(calcEtaSeconds());
+      return eta ? base + ', ' + eta : base + '…';
+    }
+    return raw;
   }
 
   function renderUi() {
     if (!els.status) return;
     const u = S.ui;
-    els.status.textContent = u.status || '';
-    els.status.classList.toggle('vs-status-error', !!u.error || u.status === 'Xəta');
+    const s = S.settings;
+    const busy = isBusy();
+    const err = !!u.error || u.status === 'Xəta';
+    const statusText = pillStatusText();
+    if (els.status.textContent !== statusText) els.status.textContent = statusText;
+    els.status.classList.toggle('vs-status-error', err);
+    els.chip.classList.toggle('vs-status-error', err);
+    els.chip.title = u.error || u.hint || statusText || 'Voice Studio AZ';
+
+    // spinner while preparing, small logo otherwise
+    if (els.spin) els.spin.hidden = !S.preparing;
+    if (els.logo) els.logo.hidden = !!S.preparing;
+
+    // progress bar
     const p = clamp(Number(u.progress) || 0, 0, 1);
-    els.barFill.style.width = Math.round(p * 100) + '%';
-    els.bar.classList.toggle('vs-bar-active', p > 0 && p < 1);
-    els.hint.textContent = u.error ? u.error : (u.hint || '');
+    if (els.barFill) els.barFill.style.width = Math.round(p * 100) + '%';
+    if (els.bar) els.bar.classList.toggle('vs-bar-active', p > 0 && p < 1);
+
+    // hint / error line
+    const hintText = u.error ? u.error : (u.hint || '');
+    if (els.hint.textContent !== hintText) els.hint.textContent = hintText;
     els.hint.classList.toggle('vs-error', !!u.error);
-    els.btn.textContent = u.btnText || 'Dublajı başlat';
-    els.btn.disabled = !!u.btnDisabled;
-    els.btn.classList.toggle('vs-stop', u.btnText === 'Dublajı dayandır');
+
+    // play / stop button (busy state can always be cancelled, even while preparing)
+    const label = u.btnText || 'Dublajı başlat';
+    if (els.btnLabel.textContent !== label) els.btnLabel.textContent = label;
+    els.btn.title = label;
+    els.btn.setAttribute('aria-label', label);
+    els.btn.classList.toggle('vs-busy', busy);
+    els.btn.setAttribute('aria-pressed', busy ? 'true' : 'false');
+    els.btn.disabled = !busy && !!u.btnDisabled;
+
+    // dropdown "Video dublajı" toggle mirrors the session state
+    if (els.dubToggle.checked !== busy) els.dubToggle.checked = busy;
+    els.dubToggle.disabled = !busy && !!u.btnDisabled;
+    els.dubState.textContent = busy ? 'Açıq' : 'Qapalı';
+
+    // pill icon buttons mirror settings
+    const autoOn = !!s.autoTune;
+    els.sparkle.setAttribute('aria-pressed', autoOn ? 'true' : 'false');
+    els.sparkle.title = autoOn ? 'Avtomatik tənzimləmə: açıq' : 'Avtomatik tənzimləmə: qapalı';
+    els.sparkle.setAttribute('aria-label', els.sparkle.title);
+    const subsOn = !!s.showSubtitles;
+    els.cc.setAttribute('aria-pressed', subsOn ? 'true' : 'false');
+    els.cc.title = subsOn ? 'Altyazılar: açıq' : 'Altyazılar: qapalı';
+    els.cc.setAttribute('aria-label', els.cc.title);
+    const muted = s.originalMode === 'mute';
+    els.mute.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    els.mute.title = muted ? 'Orijinal səsi aç' : 'Orijinal səsi söndür';
+    els.mute.setAttribute('aria-label', els.mute.title);
+
+    // dropdown controls
+    if (els.sub.checked !== subsOn) els.sub.checked = subsOn;
+    els.subState.textContent = subsOn ? 'Açıq' : 'Qapalı';
+    const subModeVal = s.subtitleMode === 'original' ? 'original' : 'az';
+    if (els.subMode.value !== subModeVal) els.subMode.value = subModeVal;
+    const vol = clamp(Math.round(Number(s.originalVolume) || 0), 0, 100);
+    if (String(els.vol.value) !== String(vol)) els.vol.value = String(vol);
+    updateVolumeUi(vol);
+    const srcLabel = sourceLangLabel();
+    if (els.langSrc.textContent !== srcLabel) els.langSrc.textContent = srcLabel;
+    els.langSrc.title = 'Mənbə dil: ' + srcLabel;
+    if (els.sizeSeg) {
+      for (const b of els.sizeSeg.querySelectorAll('[data-size]')) {
+        b.classList.toggle('active', b.dataset.size === (s.subtitleSize === 's' || s.subtitleSize === 'l' ? s.subtitleSize : 'm'));
+      }
+    }
+    if (els.bgSeg) {
+      for (const b of els.bgSeg.querySelectorAll('[data-bg]')) {
+        b.classList.toggle('active', b.dataset.bg === (s.subtitleBg === 'clear' ? 'clear' : 'dark'));
+      }
+    }
 
     // lightweight state mirror for debugging / automated tests
     if (els.panel) {
@@ -676,7 +1041,13 @@
   }
 
   function setUi(patch) {
-    Object.assign(S.ui, patch || {});
+    const p = patch || {};
+    if (p.status && p.status !== S.ui.status && PREP_STAGES.indexOf(p.status) !== -1) {
+      // keep a pre-seeded total for this stage (e.g. chunk count of the translation batch)
+      const seeded = S.eta && S.eta.status === p.status && S.eta.total ? S.eta.total : 0;
+      S.eta = { status: p.status, startedAt: Date.now(), total: seeded };
+    }
+    Object.assign(S.ui, p);
     renderUi();
   }
 
@@ -699,6 +1070,65 @@
     let t = tracks.find((x) => x && x.lang === lang && (x.kind || '') === (kind || ''));
     if (!t) t = tracks.find((x) => x && x.lang === lang);
     const name = t ? (t.name || t.lang) : lang;
+    return name + (kind === 'asr' ? ' (avtomatik)' : '');
+  }
+
+  const LANG_NAMES_AZ = {
+    az: 'Azərbaycanca', azb: 'Cənubi Azərbaycanca', en: 'İngiliscə', ru: 'Rusca', tr: 'Türkcə', de: 'Almanca',
+    fr: 'Fransızca', es: 'İspanca', it: 'İtalyanca', pt: 'Portuqalca', ar: 'Ərəbcə', fa: 'Farsca', zh: 'Çincə',
+    ja: 'Yaponca', ko: 'Koreyaca', uk: 'Ukraynaca', pl: 'Polyakca', nl: 'Hollandca', sv: 'İsveçcə', no: 'Norveçcə',
+    da: 'Danca', fi: 'Fincə', el: 'Yunanca', he: 'İvritcə', iw: 'İvritcə', hi: 'Hindcə', ur: 'Urduca', ka: 'Gürcücə',
+    hy: 'Ermənicə', kk: 'Qazaxca', uz: 'Özbəkcə', tk: 'Türkməncə', ro: 'Rumınca', hu: 'Macarca', cs: 'Çexcə',
+    sk: 'Slovakca', bg: 'Bulgarca', sr: 'Serbcə', hr: 'Xorvatca', bs: 'Bosniyaca', sq: 'Alban', sl: 'Sloven',
+    mk: 'Makedon', be: 'Belarus', ky: 'Qırğız', tg: 'Tacik', mn: 'Monqol', vi: 'Vyetnam', th: 'Tay',
+    id: 'İndoneziya', ms: 'Malay', tl: 'Filipin', bn: 'Benqal', ta: 'Tamil', te: 'Teluqu', ml: 'Malayalam',
+    kn: 'Kannada', mr: 'Marathi', gu: 'Qucarat', pa: 'Pəncab', sw: 'Suahili', af: 'Afrikaans', ca: 'Katalan',
+    eu: 'Bask', gl: 'Qalisiya', cy: 'Uels', ga: 'İrland', is: 'İsland', mt: 'Malta', la: 'Latın', eo: 'Esperanto',
+    ku: 'Kürdcə', ps: 'Puştu', so: 'Somali', am: 'Amhar', ne: 'Nepal', si: 'Sinqal', km: 'Kxmer', lo: 'Laos',
+    my: 'Birma', lt: 'Litva', lv: 'Latış', et: 'Eston',
+  };
+
+  function langDisplayName(lang) {
+    const code = String(lang || '').toLowerCase().split(/[-_]/)[0];
+    return (code && LANG_NAMES_AZ[code]) || '';
+  }
+
+  // Short source-language label for the pill dropdown's language pair (read-only).
+  function sourceLangLabel() {
+    const info = S.transcriptInfo || {};
+    const meta = S.meta || {};
+    const tracks = Array.isArray(meta.tracks) ? meta.tracks : [];
+    let lang = '';
+    let kind = '';
+    if (info.lang) {
+      lang = info.lang;
+      kind = info.kind || '';
+    } else if (meta.currentLang) {
+      lang = meta.currentLang;
+      kind = meta.currentKind || '';
+    } else if (meta.defaultLang) {
+      lang = meta.defaultLang;
+      const t = tracks.find((x) => x && x.lang === lang && (x.kind || '') === (meta.currentKind || '')) || tracks.find((x) => x && x.lang === lang);
+      kind = (t && t.kind) || '';
+    }
+    if (!lang && tracks.length) {
+      const dl = meta.defaultLang || '';
+      const pref =
+        tracks.find((t) => t && dl && t.lang === dl && t.kind !== 'asr') ||
+        tracks.find((t) => t && dl && t.lang === dl) ||
+        tracks.find((t) => t && t.kind !== 'asr') ||
+        tracks[0];
+      if (pref) {
+        lang = pref.lang || '';
+        kind = pref.kind || '';
+      }
+    }
+    if (!lang) return 'Mənbə dil';
+    let name = langDisplayName(lang);
+    if (!name) {
+      let t = tracks.find((x) => x && x.lang === lang && (x.kind || '') === kind) || tracks.find((x) => x && x.lang === lang);
+      name = (t && (t.name || t.lang)) || lang;
+    }
     return name + (kind === 'asr' ? ' (avtomatik)' : '');
   }
 
@@ -773,6 +1203,20 @@
     setUi({ status: 'Hazır', progress: 0, hint: defaultHint(), error: '', btnText: 'Dublajı başlat', btnDisabled: false });
   }
 
+  function applySubtitleStyle() {
+    const sub = document.getElementById('vs-subtitle');
+    if (!sub) return;
+    sub.classList.remove('vs-size-s', 'vs-size-m', 'vs-size-l', 'vs-bg-clear', 'vs-bg-dark');
+    const sz = S.settings.subtitleSize;
+    sub.classList.add('vs-size-' + (sz === 's' || sz === 'l' ? sz : 'm'));
+    sub.classList.add('vs-bg-' + (S.settings.subtitleBg === 'clear' ? 'clear' : 'dark'));
+  }
+
+  // 'az' -> our AZ overlay; 'original' -> YouTube's own captions (overlay hidden)
+  function subtitleOverlayWanted() {
+    return !!(S.settings.showSubtitles && S.settings.subtitleMode !== 'original');
+  }
+
   function ensureSubtitleEl() {
     let sub = document.getElementById('vs-subtitle');
     if (!sub) {
@@ -791,6 +1235,7 @@
       document.documentElement.appendChild(sub);
       sub.classList.add('vs-subtitle-fixed');
     }
+    applySubtitleStyle();
     return sub;
   }
 
@@ -807,7 +1252,7 @@
     const sub = ensureSubtitleEl();
     if (S.live && S.live.active) {
       const line = S.live.current;
-      const ok = S.sessionActive && S.settings.showSubtitles && line && line.dst;
+      const ok = S.sessionActive && subtitleOverlayWanted() && line && line.dst;
       if (!ok) {
         if (sub.style.display !== 'none') sub.style.display = 'none';
         S.subtitleIdx = -1;
@@ -821,7 +1266,7 @@
       if (sub.style.display === 'none') sub.style.display = 'block';
       return;
     }
-    if (!S.sessionActive || !S.settings.showSubtitles || idx < 0 || !S.chunks[idx]) {
+    if (!S.sessionActive || !subtitleOverlayWanted() || idx < 0 || !S.chunks[idx]) {
       if (sub.style.display !== 'none') sub.style.display = 'none';
       S.subtitleIdx = -1;
       return;
@@ -843,7 +1288,11 @@
   /* ------------------------------------------------------------------ */
 
   function saveSettings(patch) {
-    const next = Object.assign({}, S.settings, patch || {});
+    // Merge with local writes that are still in flight so rapid consecutive
+    // changes (e.g. size + background clicks) don't overwrite each other with
+    // stale S.settings values before storage.onChanged echoes the first write.
+    S.unsavedPatch = Object.assign({}, S.unsavedPatch || {}, patch || {});
+    const next = Object.assign({}, S.settings, S.unsavedPatch);
     try {
       chrome.storage.sync.set({ vsSettings: next }, () => { void chrome.runtime.lastError; });
     } catch (e) { /* ignore */ }
@@ -864,11 +1313,25 @@
     });
   }
 
+  // Turns YouTube's own captions (CC) on for the "Video dili (YouTube CC)" subtitle mode.
+  function ensureOriginalCaptions() {
+    if (!S.videoId) return;
+    try {
+      pageRequest('vs-enable-captions', {}, 1500).catch(() => {});
+    } catch (e) { /* ignore */ }
+  }
+
   function onStorageChanged(changes, area) {
     if (area !== 'sync' || !changes.vsSettings) return;
     const prev = S.settings;
     const next = Object.assign({}, DEFAULTS, changes.vsSettings.newValue || {});
     S.settings = next;
+    if (S.unsavedPatch) {
+      for (const k of Object.keys(S.unsavedPatch)) {
+        if (next[k] === S.unsavedPatch[k]) delete S.unsavedPatch[k];
+      }
+      if (!Object.keys(S.unsavedPatch).length) S.unsavedPatch = null;
+    }
     applySettingsToPanel();
 
     const audioChanged =
@@ -885,6 +1348,13 @@
       }
     }
     if (prev.showSubtitles !== next.showSubtitles && !next.showSubtitles) hideSubtitleEl();
+    if (next.subtitleMode === 'original' && prev.subtitleMode !== 'original') {
+      hideSubtitleEl();
+      if (next.showSubtitles) ensureOriginalCaptions();
+    } else if (next.subtitleMode === 'original' && next.showSubtitles && !prev.showSubtitles) {
+      ensureOriginalCaptions();
+    }
+    if (prev.subtitleMode === 'original' && next.subtitleMode !== 'original') S.subtitleIdx = -1;
 
     if (audioChanged) {
       if (S.sessionActive || S.preparing) {
@@ -927,6 +1397,11 @@
     }, 180);
   }
 
+  function duckFactor() {
+    const n = Number(S.settings.originalVolume);
+    return clamp(isFinite(n) ? n : DEFAULT_ORIGINAL_VOLUME, 0, 100) / 100;
+  }
+
   function resetOriginalToBase(v) {
     if (!v) return;
     S.ourMutedActive = false;
@@ -957,9 +1432,10 @@
         S.ourMutedActive = false;
         setVideoMuted(v, !!S.baseMuted);
       }
+      const factor = duckFactor();
       S.gainModeApplied = 'duck';
-      S.currentFactor = DUCK_LEVEL;
-      setVideoVolume(v, clamp(S.baseVolume * DUCK_LEVEL, 0, 1));
+      S.currentFactor = factor;
+      setVideoVolume(v, clamp(S.baseVolume * factor, 0, 1));
       return;
     }
 
@@ -999,7 +1475,9 @@
       return;
     }
     if (mode === 'duck') {
-      S.baseVolume = clamp(v.volume / DUCK_LEVEL, 0, 1);
+      // 0% duck means volume stays at 0, so it cannot be inverted — keep the last known base.
+      const factor = duckFactor();
+      if (factor > 0.001) S.baseVolume = clamp(v.volume / factor, 0, 1);
       S.baseMuted = v.muted;
     } else if (mode === 'off' || mode === 'mute' || mode === 'auto') {
       S.baseVolume = v.volume;
@@ -1491,6 +1969,8 @@
   }
 
   function ensureVideoHooks() {
+    // keep the pill inside the current player element (YouTube may recreate it on SPA navigation)
+    if (S.panelShown) ensurePanelMounted();
     const v = getVideo();
     if (!v) return null;
     if (S.videoEl === v) return v;
@@ -1904,6 +2384,7 @@
     await runPool(first, 2, async (i) => {
       if (token !== S.abortToken) return;
       await ensureAudio(i);
+      if (token === S.abortToken && S.preparing) updateFillProgress();
     });
     if (token !== S.abortToken) return;
 
@@ -1959,8 +2440,10 @@
     }
 
     S.preparing = true;
+    S.eta = null;
     const token = ++S.abortToken;
     setUi({ status: 'Altyazılar hazırlanır…', progress: 0, hint: '', error: '', btnText: 'Hazırlanır…', btnDisabled: true });
+    if (S.settings.subtitleMode === 'original' && S.settings.showSubtitles) ensureOriginalCaptions();
 
     try {
       let meta = null;
@@ -1997,6 +2480,8 @@
         const pieces = buildChunks(tr.segments, (S.meta && S.meta.duration) || 0);
         if (!pieces.length) throw new Error('Altyazı mətni boş görünür');
         const total = pieces.length;
+        // seed the ETA total before the stage starts so the pill can show "~N dəq qaldı"
+        S.eta = { status: 'Tərcümə olunur…', startedAt: Date.now(), total };
         setUi({ status: 'Tərcümə olunur…', progress: 0, hint: 'Tərcümə: 0 / ' + total });
         const dsts = await translateAll(pieces.map((p) => p.src), token, (done, all) => {
           if (token !== S.abortToken) {
@@ -2058,6 +2543,7 @@
     stopTicker();
     S.sessionActive = false;
     S.preparing = false;
+    S.eta = null;
     stopAudio();
     disposeLive();
     S.auto = null;
@@ -2082,6 +2568,7 @@
     if (vid === S.videoId) {
       // still make sure hooks are attached once the player exists
       if (vid) ensureVideoHooks();
+      if (vid && S.panelShown) ensurePanelMounted();
       return;
     }
 
@@ -2104,6 +2591,7 @@
     showPanel();
     ensureVideoHooks();
     updatePanelReadyState();
+    if (S.settings.subtitleMode === 'original' && S.settings.showSubtitles) ensureOriginalCaptions();
     refreshMetaFor(vid).then((meta) => {
       if (nav !== S.navToken || S.videoId !== vid) return;
       if (meta && meta.videoId === vid) S.meta = meta;
@@ -2116,6 +2604,9 @@
       applySettingsToPanel();
       onLocationCheck();
       setInterval(onLocationCheck, 900);
+      setInterval(() => { if (S.preparing) renderUi(); }, 1000);
+      document.addEventListener('pointerdown', onDocPointerDown, true);
+      document.addEventListener('keydown', onDocKeyDownCapture, true);
       window.addEventListener('yt-navigate-finish', () => setTimeout(onLocationCheck, 120));
       window.addEventListener('yt-page-data-updated', () => setTimeout(onLocationCheck, 200));
     });

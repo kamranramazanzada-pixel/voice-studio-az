@@ -14,6 +14,14 @@ Videoda altyazı varsa (əl ilə yazılmış və ya avtomatik):
 3. Neyral səslə (**Banu** — qadın, **Babek** — kişi) səsləndirir,
 4. Səsi video ilə sinxron oxuyur və istəsəniz Azərbaycanca altyazını videonun üzərində göstərir.
 
+**Yenilik v1.2:**
+
+- **Pleyerin içinə yerləşən “pill” panel**: köhnə sağ-aşağı kart əvəzinə video pleyerinin **yuxarı mərkəzində** üzən qara pill (`[status] │ ▶ ✨ CC 🔊 ⋯`). Tam ekran rejimində də görünür və YouTube-un klik/klaviatura qısayolları ilə toqquşmur.
+- **Açılan idarəetmə kartı** (`⋯` və ya status sahəsinə kliklə): **Video dublajı** açarı, dil cütü (`mənbə dil › Azərbaycanca`), **Orijinal səsin həcmi** sürgüsü (0–100%), **Altyazılar** açarı və **Dil** seçimi (`Azərbaycanca (AI)` / `Video dili (YouTube CC)`).
+- **Tasarım ›** alt menyusu: altyazı ölçüsü (**Kiçik / Orta / Böyük**) və arxa plan (**Şəffaf / Qaranlıq**).
+- **Hazırlıq ETA-sı**: pill hazırlıq zamanı `Tərcümə olunur, ~2 dəq qaldı` kimi təxmini qalan vaxtı göstərir.
+- **Pop-up pəncərədə** “Orijinal səsin həcmi” sürgüsü əlavə olundu (pleyerdəki sürgü ilə sinxrondur).
+
 **Yenilik v1.1:**
 
 - **Pop-up pəncərə**: genişlənmənin ikonuna basanda açılan pəncərədə **Qadın (Banu) / Kişi (Babek) / Avtomatik** seçimi, **“Videoya görə avtomatik tənzimlə”** açarı, sürət, orijinal səs rejimi, altyazı və mühərrik parametrləri.
@@ -30,7 +38,7 @@ Videoda altyazı varsa (əl ilə yazılmış və ya avtomatik):
 - **GitHub repo:** https://github.com/kamranramazanzada-pixel/voice-studio-az
 - **Bütün buraxılışlar (Release):** https://github.com/kamranramazanzada-pixel/voice-studio-az/releases/latest
 - **EXE quraşdırıcı (tövsiyə olunan):** https://github.com/kamranramazanzada-pixel/voice-studio-az/releases/latest/download/VoiceStudioAZ-Setup.exe
-- **Birbaşa ZIP yükləmə (əl ilə quraşdırma üçün):** https://github.com/kamranramazanzada-pixel/voice-studio-az/releases/latest/download/Voice-Studio-AZ-v1.1.0.zip
+- **Birbaşa ZIP yükləmə (əl ilə quraşdırma üçün):** https://github.com/kamranramazanzada-pixel/voice-studio-az/releases/latest/download/Voice-Studio-AZ-v1.2.0.zip
 - **GitHub arxiv ZIP:** https://github.com/kamranramazanzada-pixel/voice-studio-az/archive/refs/heads/main.zip
 - **İmzalı CRX (öz-özünə yenilənən paket):** https://kamranramazanzada-pixel.github.io/voice-studio-az/voice-studio-az.crx
 - **Yeniləmə manifesit:** https://kamranramazanzada-pixel.github.io/voice-studio-az/update.xml
@@ -59,7 +67,7 @@ Linki açan istənilən şəxs proqramı yükləyib aşağıdakı qaydada quraş
 
 ### B) Əl ilə quraşdırma (administrator olmadan)
 
-**Yükləmə:** yuxarıdakı **Birbaşa ZIP yükləmə** linkindən `Voice-Studio-AZ-v1.1.0.zip` faylını endirin və bir qovluğa açın. İçində `Voice Studio AZ` qovluğu olacaq.
+**Yükləmə:** yuxarıdakı **Birbaşa ZIP yükləmə** linkindən `Voice-Studio-AZ-v1.2.0.zip` faylını endirin və bir qovluğa açın. İçində `Voice Studio AZ` qovluğu olacaq.
 
 1. Chrome-da ünvan sətrinə `chrome://extensions` yazın və Enter basın.
 2. Sağ yuxarıda **Developer mode** (Tərtibatçı rejimi) açarını yandırın.
@@ -76,14 +84,25 @@ Linki açan istənilən şəxs proqramı yükləyib aşağıdakı qaydada quraş
 ## İstifadə
 
 1. YouTube-da istənilən videonu və ya **canlı yayımı** açın (`youtube.com/watch?v=...`).
-2. Səhifə tam yüklənəndə sağ aşağı küncdə **Voice Studio AZ** paneli görünəcək.
-   Panel bir neçə saniyə ərzində "Video yoxlanılır…" → "Hazır" vəziyyətinə keçir.
-3. **Dublajı başlat** düyməsini basın:
-   - **Adi video:** "Altyazılar hazırlanır…" → "Tərcümə olunur… 34 / 120" → "Səsləndirmə hazırlanır…" → "İşləyir". İndi videonu oynadın — səs video ilə birlikdə gedəcək.
-   - **Canlı yayım:** panel "Canlı yayım" göstərir, düymə **Canlı dublajı başlat** olur. Basdıqdan sonra status "Canlı dublaj işləyir" olur və YouTube-un CC altyazıları ekranda göründükcə tərcümə olunub səsləndirilir. Altyazı görünmürsə, genişlənmə YouTube-un CC düyməsini avtomatik yandırmağa çalışır.
-4. Dayandırmaq üçün həmin düyməyə (**Dublajı dayandır**) yenidən basın. Orijinal səs və altyazı əvvəlki vəziyyətinə qayıdır.
+2. Səhifə tam yüklənəndə pleyerin **yuxarı mərkəzində** üzən **pill** panel görünəcək:
+   `[status ⌄] │ ▶ ✨ CC 🔊 ⋯`. Panel bir neçə saniyə ərzində "Video yoxlanılır…" → "Hazır" vəziyyətinə keçir.
+3. Soldakı **▶** düyməsini (və ya açılan kartdakı **Video dublajı** açarını) basın:
+   - **Adi video:** "Altyazılar hazırlanır…" → "Tərcümə olunur, ~2 dəq qaldı" → "Səsləndirmə hazırlanır…" → "İşləyir". İndi videonu oynadın — səs video ilə birlikdə gedəcək.
+   - **Canlı yayım:** panel "Canlı yayım" göstərir, ▶ düyməsi **Canlı dublajı başlat** olur. Basdıqdan sonra pill "Canlı dublaj işləyir · N sətir" göstərir və YouTube-un CC altyazıları ekranda göründükcə tərcümə olunub səsləndirilir. Altyazı görünmürsə, genişlənmə YouTube-un CC düyməsini avtomatik yandırmağa çalışır.
+4. Dayandırmaq üçün həmin **■** düyməsini (**Dublajı dayandır**) və ya kartdakı açarı yenidən basın. Orijinal səs və altyazı əvvəlki vəziyyətinə qayıdır.
 
-Panelin başlığındakı **–** düyməsi paneli yığcamlaşdırır. Panelin içində səs (Banu/Babek/Avtomatik), orijinal səsin rejimi və AZ altyazı açarı da var. Status sətrində avtomatik seçilmiş səs və sürət göstərilir (məs. `Avtomatik sürət: +15%`).
+**Pill-dəki ikonlar (soldan sağa):** **▶/■** dublajı başlat/dayandır · **✨** avtomatik tənzimləmə (`autoTune`) · **CC** altyazıları göstər/gizlət · **🔊** orijinal səsi söndür/aç (`mute` ↔ əvvəlki rejim) · **⋯** idarəetmə kartını aç/bağla. Status sahəsinə (mətn + `⌄`) klik də kartı açır; `Esc` və ya kənara klik kartı bağlayır.
+
+**Açılan kart:**
+
+- **Video dublajı** — açar; dublajı başladır/dayandırır (hazırlıq zamanı da söndürmək olar).
+- **Dil cütü** — `mənbə dil › Azərbaycanca` (hədəf dil həmişə Azərbaycancadır).
+- **Orijinal səsin həcmi: %N** — sürgü (0–100%); yalnız «Azaldılmış» rejimində tətbiq olunur (bax: aşağıdakı cədvəl).
+- **Altyazılar** — açar + **Dil** seçimi: `Azərbaycanca (AI)` (genişlənmənin öz altyazısı) və ya `Video dili (YouTube CC)` (YouTube-un öz altyazısı; genişlənmə onu avtomatik yandırır).
+- **Tasarım ›** — sağa açılan alt menyu: **Ölçü** (Kiçik / Orta / Böyük) və **Arxa plan** (Şəffaf / Qaranlıq).
+- Alt sətirdə cari mərhələnin qısa təlimatı/xətası (`#vs-hint`) göstərilir.
+
+Bütün bu parametrlər `chrome.storage.sync`-də saxlanılır və pop-up pəncərəsi ilə sinxron işləyir.
 
 ### Pop-up pəncərə (alətlər panelindəki ikon)
 
@@ -95,7 +114,8 @@ Genişlənmənin ikonuna basanda yuxarıdan açılan pəncərədə:
   - səs "Avtomatik" seçilibsə, videonun başlığı və mətninə görə Banu və ya Babek seçir.
   - Açar söndürüldükdə aşağıdaki **Sürət** seçimi (-20% … +30%) əl ilə işləyir.
 - **Orijinal səs**: azaldılmış / səssiz / ağıllı / qarışıq.
-- **AZ altyazıları göstər**: videonun üzərində Azərbaycanca altyazı.
+- **Orijinal səsin həcmi**: «Azaldılmış» rejimində orijinal səsin səviyyəsi (0–100%, default 12%); pleyerdəki kartın sürgüsü ilə eyni dəyəri paylaşır.
+- **AZ altyazıları göstər**: videonun üzərində Azərbaycanca altyazı (altyazı ölçüsü, arxa planı və dili pleyerdəki kartdan idarə olunur).
 - **Mühərrik**: pulsuz Microsoft neyral və ya Azure (öz açarınızla).
 - **Canlı yayım** kartı: YouTube Live dəstəyi haqqında qısa məlumat.
 - **Status** sətri: aktiv YouTube vərəqində dublajın vəziyyəti (canlı yayımda neçə sətir işləndiyi də göstərilir).
@@ -124,12 +144,12 @@ Dəyişikliklər dərhal bütün YouTube vərəqlərinə tətbiq olunur. Dublaj 
 
 | Rejim | Nə edir |
 |---|---|
-| **Azaldılmış (tövsiyə)** | Orijinal səsi ~12%-ə qədər azaldır, dublaj onun üstündə aydın eşidilir. |
+| **Azaldılmış (tövsiyə)** | Orijinal səsi **Orijinal səsin həcmi** sürgüsündə göstərilən faizə qədər azaldır (default 12%), dublaj onun üstündə aydın eşidilir. |
 | **Səssiz** | Orijinal səsi tamamilə söndürür. |
 | **Ağıllı** | Orijinal səs yalnız danışıq seqmentləri (və ya canlı səs) zamanı söndürülür, aralarda normal qalır. |
 | **Qarışıq** | Orijinal səsə toxunmur (ikisi birlikdə eşidilir). |
 
-> "Azaldılmış" rejimində panel işləyərkən YouTube-un öz səs sürgüsü ilə həcmi dəyişmək mümkün olmaya bilər — əvvəlcə dublajı dayandırın və ya başqa rejim seçin.
+> "Azaldılmış" rejimində sürgünü **0%**-ə çəksəniz orijinal səs tamamilə susur (rejimi dəyişmədən), **100%**-də isə tam səviyyədə qalır. Sürgü yalnız bu rejimdə işləyir; «Səssiz», «Ağıllı» və «Qarışıq» rejimlərində pop-up-dakı sürgü söndürülür. Panel işləyərkən YouTube-un öz səs sürgüsü ilə həcmi dəyişsəniz belə, genişlənmə əsas səviyyəni düzgün hesablayır; 0% zamanı əsas səviyyə dəyişmir.
 
 ## Səsləndirmə mühərrikləri
 
@@ -167,7 +187,9 @@ Qiymətlər və kvotalar üçün Azure-un öz səhifəsinə baxın. Açar yalnı
 
 | Əlamət | Səbəb / həll |
 |---|---|
-| Panel görünmür | Genişlənməni yüklədikdən sonra YouTube vərəqini yeniləyin (F5). Yalnız `youtube.com/watch` səhifələrində görünür. |
+| Panel (pill) görünmür | Genişlənməni yüklədikdən sonra YouTube vərəqini yeniləyin (F5). Pleyerin yuxarı mərkəzində görünür; yalnız `youtube.com/watch` səhifələrində işləyir. Mini-pleyer pəncərəsində mətn qısalır. |
+| Açılan kartda `Tasarım ›` alt menyusu ekrandan çıxır | Alt menyu yer varsa sağa, yer olmadıqda avtomatik sola və ya kartın içinə açılır. |
+| Altyazı `Video dili (YouTube CC)` seçilib, amma görünmür | YouTube-un öz CC düyməsini yandırın; genişlənmə onu avtomatik yandırmağa çalışır. Canlı yayımda bu seçim yalnız bizim Azərbaycanca altyazı qatını gizlədir. |
 | `popup.html`-i iki dəfə klikləyəndə adi səhifə kimi açılır | Bu, genişlənmənin pop-up pəncərəsidir; onu fayl kimi deyil, alətlər panelindəki **Voice Studio AZ** ikonuna basaraq açmaq lazımdır. |
 | EXE-dən sonra genişlənmə görünmür | Brauzerin **bütün** pəncərələrini bağlayıb yenidən açın və internetin olduğuna əmin olun. `chrome://policy` səhifəsində `ExtensionSettings` siyasətinin göründüyünü yoxlaya bilərsiniz. |
 | İki dənə Voice Studio paneli görünür | Köhnə `Load unpacked` nüsxəsini `chrome://extensions` səhifəsindən silin (EXE ilə quraşdırılan nüsxə qalmalıdır). |
@@ -193,9 +215,9 @@ Altyazı mətni tərcümə üçün Google Translate-ə və səsləndirmə üçü
 | `manifest.json` | Manifest V3, icazələr (`storage`), host icazələri, content script-lər |
 | `injected.js` | Səhifənin MAIN dünyasında (`document_start`): `fetch`/XHR müşahidəsi, transkript cavabının parsingi, transkript düyməsinin idarəsi, metadata, canlı yayım aşkarlanması, CC yandırılması |
 | `content.js` | İzolə edilmiş dünyada: panel UI, plan qurucusu, avtomatik tənzimləmə, tərcümə/səsləndirmə axını, IndexedDB keşi, sinxron pleyer, canlı altyazı dublajı, orijinal səs idarəsi, altyazı qatı, SPA naviqasiyası |
-| `panel.css` | Panel və altyazı üslubları (`#vs-panel-root`, `.vs-subtitle`) |
+| `panel.css` | Pleyerdəki “pill” panel, açılan kart, `Tasarım` alt menyusu və altyazı üslubları (`#vs-panel-root`, `.vs-subtitle`, `.vs-size-s/m/l`, `.vs-bg-clear`) |
 | `background.js` | Servis işçisi: tərcümə (Google → MS fallback), MS mobil imzası + endpoint tokeni, pulsuz/Azure TTS |
-| `popup.html/js/css` | Genişlənmə pop-up pəncərəsi: Qadın/Kişi/Avtomatik səs, avtomatik tənzimləmə, sürət, mühərrik, status, keşi təmizləmə |
+| `popup.html/js/css` | Genişlənmə pop-up pəncərəsi: Qadın/Kişi/Avtomatik səs, avtomatik tənzimləmə, sürət, orijinal səs rejimi və həcmi, mühərrik, status, keşi təmizləmə |
 | `icons/` | 16/48/128 px nişanlar |
 | `installer/` | `VoiceStudioSetup.cs`, `build_setup.ps1` (EXE quraşdırıcı), `build_crx.ps1` (CRX3 + update.xml), `app.manifest` |
 | `docs/` | GitHub Pages üçün `update.xml`, imzalı `voice-studio-az.crx` və `.nojekyll` |

@@ -1,9 +1,9 @@
 # Builds VoiceStudioAZ-Setup.exe (self-elevating WinForms installer) with the built-in .NET Framework compiler.
-# Usage: powershell -ExecutionPolicy Bypass -File build_setup.ps1 -ExtId <crx extension id> [-UpdateUrl ...] [-Version 1.1.0] [-OutExe ...]
+# Usage: powershell -ExecutionPolicy Bypass -File build_setup.ps1 -ExtId <crx extension id> [-UpdateUrl ...] [-Version 1.2.0] [-OutExe ...]
 param(
   [Parameter(Mandatory=$true)][string]$ExtId,
   [string]$UpdateUrl = "https://kamranramazanzada-pixel.github.io/voice-studio-az/update.xml",
-  [string]$Version = "1.1.0",
+  [string]$Version = "1.2.0",
   [string]$OutExe = "",
   [string]$IconPng = ""
 )

@@ -7,7 +7,11 @@
     autoTune: true,
     ttsSpeed: '0%',
     originalMode: 'duck',
+    originalVolume: 12,
     showSubtitles: true,
+    subtitleMode: 'az',
+    subtitleSize: 'm',
+    subtitleBg: 'dark',
     engine: 'free',
     azureKey: '',
     azureRegion: '',
@@ -22,6 +26,8 @@
     speed: $('speed'),
     speedNote: $('speedNote'),
     orig: $('orig'),
+    origVol: $('origVol'),
+    origVolVal: $('origVolVal'),
     subs: $('subs'),
     engine: $('engine'),
     azureKey: $('azureKey'),
@@ -37,10 +43,12 @@
   let loaded = false;
 
   function persist() {
+    const vol = Math.max(0, Math.min(100, Math.round(Number(el.origVol && el.origVol.value) || 0)));
     const next = Object.assign({}, settings, {
       voice: el.voice.value,
       autoTune: !!el.autoTune.checked,
       originalMode: el.orig.value,
+      originalVolume: vol,
       ttsSpeed: el.speed.value,
       showSubtitles: !!el.subs.checked,
       engine: el.engine.value,
@@ -49,6 +57,13 @@
     });
     settings = next;
     chrome.storage.sync.set({ vsSettings: next }, () => { void chrome.runtime.lastError; });
+  }
+
+  function syncOriginalVolume() {
+    const vol = Math.max(0, Math.min(100, Math.round(Number(el.origVol.value) || 0)));
+    el.origVolVal.textContent = '%' + vol;
+    el.origVol.style.setProperty('--vs-fill', vol + '%');
+    el.origVol.disabled = el.orig.value === 'off' || el.orig.value === 'mute' || el.orig.value === 'auto';
   }
 
   function syncVoiceButtons() {
@@ -76,6 +91,7 @@
     el.voice.value = settings.voice;
     el.autoTune.checked = settings.autoTune !== false;
     el.orig.value = settings.originalMode;
+    el.origVol.value = String(Math.max(0, Math.min(100, Math.round(Number(settings.originalVolume)) || 0)));
     el.speed.value = settings.ttsSpeed;
     el.subs.checked = !!settings.showSubtitles;
     el.engine.value = settings.engine === 'azure' ? 'azure' : 'free';
@@ -84,6 +100,7 @@
     syncVoiceButtons();
     syncAutoTune();
     syncEngineBox();
+    syncOriginalVolume();
   }
 
   function load() {
@@ -100,6 +117,7 @@
     if (key === 'engine') syncEngineBox();
     if (key === 'voice') syncVoiceButtons();
     if (key === 'autoTune') syncAutoTune();
+    if (key === 'orig' || key === 'origVol') syncOriginalVolume();
     persist();
     if (key === 'azureRegion') el.azureRegion.value = settings.azureRegion;
     refreshStatus();
@@ -109,6 +127,11 @@
     for (const key of ['voice', 'autoTune', 'orig', 'speed', 'subs', 'engine', 'azureKey', 'azureRegion']) {
       el[key].addEventListener('change', () => onSettingChanged(key));
     }
+    el.origVol.addEventListener('input', () => {
+      if (!loaded) return;
+      syncOriginalVolume();
+    });
+    el.origVol.addEventListener('change', () => onSettingChanged('origVol'));
     for (const b of el.voiceButtons) {
       b.addEventListener('click', () => {
         if (!loaded) return;

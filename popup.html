@@ -74,6 +74,15 @@
         </select>
       </div>
 
+      <div class="vol-box" id="origVolBox">
+        <div class="vol-head">
+          <label for="origVol">Orijinal səsin həcmi</label>
+          <span class="vol-val" id="origVolVal">%12</span>
+        </div>
+        <input id="origVol" class="vol-range" type="range" min="0" max="100" step="1" value="12" aria-label="Orijinal səsin həcmi">
+        <p class="note">“Azaldılmış” rejimində tətbiq olunur: 0% — orijinal səs səssiz, 100% — tam səviyyə. Pleyerdəki paneldə də dəyişmək olar.</p>
+      </div>
+
       <label class="check" for="subs">
         <input type="checkbox" id="subs">
         <span>AZ altyazılarını videonun üzərində göstər</span>
@@ -108,7 +117,7 @@
 
     <section class="card live-card">
       <div class="live-title"><span class="live-dot"></span>Canlı yayım (YouTube Live)</div>
-      <p class="note">Canlı yayımlar da dəstəklənir: YouTube-un CC altyazıları ekranda göründükcə tərcümə olunur və neyral səslə oxunur. Videoda <b>Dublajı başlat</b> düyməsini basmaq kifayətdir — canlı yayım avtomatik tanınır.</p>
+      <p class="note">Canlı yayımlar da dəstəklənir: YouTube-un CC altyazıları ekranda göründükcə tərcümə olunur və neyral səslə oxunur. Pleyerin yuxarı mərkəzindəki paneldə <b>▶</b> düyməsini basmaq kifayətdir — canlı yayım avtomatik tanınır.</p>
     </section>
 
     <section class="card status-card">
@@ -120,7 +129,7 @@
     </section>
 
     <footer class="foot">
-      YouTube video səhifəsini açın, sağ aşağıdakı <b>Voice Studio</b> panelində <b>Dublajı başlat</b> düyməsini basın.
+      YouTube video səhifəsini açın, pleyerin yuxarı mərkəzindəki <b>Voice Studio</b> panelində <b>▶</b> düyməsini basın.
       Video oynayarkən Azərbaycanca səsləndirmə altyazı ilə sinxron gedəcək.
     </footer>
   </main>

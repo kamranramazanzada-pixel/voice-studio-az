@@ -1,14 +1,30 @@
-/* Voice Studio — in-page panel + subtitle overlay (all rules scoped) */
+/* Voice Studio — in-player pill UI + subtitle overlay (all rules scoped) */
 
 #vs-panel-root {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 2147483600;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 0;
   font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  line-height: 1.35;
+  font-size: 13px;
+  line-height: 1;
   text-align: left;
   color-scheme: dark;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* fallback when #movie_player is missing or not positioned (also works in fullscreen) */
+#vs-panel-root.vs-inplayer-fixed {
+  position: fixed;
+  max-width: calc(100vw - 24px);
 }
 
 #vs-panel-root *,
@@ -17,132 +33,374 @@
   box-sizing: border-box;
 }
 
-#vs-panel-root .vs-panel {
-  width: 276px;
-  background: linear-gradient(160deg, rgba(21, 23, 40, 0.97), rgba(12, 14, 26, 0.97));
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(109, 94, 252, 0.14);
-  color: #eef0f8;
-  overflow: hidden;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  font-size: 12px;
-  transition: width 0.15s ease;
+#vs-panel-root [hidden] {
+  display: none !important;
 }
 
-#vs-panel-root .vs-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  background: linear-gradient(90deg, rgba(109, 94, 252, 0.28), rgba(56, 189, 248, 0.1));
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  user-select: none;
-  cursor: grab;
-  touch-action: none;
-}
-
-#vs-panel-root .vs-head:active {
-  cursor: grabbing;
-}
-
-#vs-panel-root .vs-logo {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #6d5efc, #38bdf8);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  flex: 0 0 auto;
-  box-shadow: 0 4px 12px rgba(109, 94, 252, 0.4);
-}
-
-#vs-panel-root .vs-title {
-  font-weight: 700;
-  font-size: 13.5px;
-  letter-spacing: 0.2px;
-  color: #f5f6ff;
-  white-space: nowrap;
-}
-
-#vs-panel-root .vs-badge {
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: rgba(56, 189, 248, 0.18);
-  color: #7dd3fc;
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  letter-spacing: 0.4px;
-}
-
-#vs-panel-root .vs-icon-btn {
-  margin-left: auto;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  border: none;
-  background: rgba(255, 255, 255, 0.08);
-  color: #cbd5e1;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+#vs-panel-root .vs-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
   padding: 0;
-  font-family: inherit;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ----------------------------- pill ----------------------------- */
+
+#vs-panel-root .vs-pill {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0 8px 0 10px;
+  background: rgba(22, 22, 24, 0.88);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  color: #f1f1f1;
+  font: 500 13px/1 "Segoe UI", Roboto, Arial, sans-serif;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-user-select: none;
+  text-align: left;
+}
+
+#vs-panel-root .vs-chip {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 30px;
+  margin: 0;
+  padding: 0 4px 0 2px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #f5f5f5;
+  font: 500 13px/1 "Segoe UI", Roboto, Arial, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+  overflow: hidden;
   transition: background 0.12s ease;
 }
 
-#vs-panel-root .vs-icon-btn:hover {
+#vs-panel-root .vs-chip:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+#vs-panel-root .vs-chip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  color: #f5f5f5;
+}
+
+#vs-panel-root .vs-chip.vs-status-error .vs-chip-text {
+  color: #ff6b6b;
+}
+
+#vs-panel-root .vs-chip.vs-status-error .vs-logo {
+  color: #ff6b6b;
+}
+
+#vs-panel-root .vs-spin {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #ffd400;
+  animation: vs-spin 0.8s linear infinite;
+}
+
+#vs-panel-root .vs-logo {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffd400;
+}
+
+#vs-panel-root .vs-logo svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+@keyframes vs-spin {
+  to { transform: rotate(360deg); }
+}
+
+#vs-panel-root .vs-chev {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: #a1a1a6;
+  transition: transform 0.15s ease;
+}
+
+#vs-panel-root.vs-menu-open .vs-chev {
+  transform: rotate(180deg);
+}
+
+#vs-panel-root .vs-div {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 18px;
+  margin: 0 6px 0 4px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+#vs-panel-root .vs-ibtn {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #f1f1f1;
+  font-family: inherit;
+  line-height: 1;
+  text-transform: none;
+  letter-spacing: normal;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease;
+}
+
+#vs-panel-root .vs-ibtn svg {
+  display: block;
+  width: 19px;
+  height: 19px;
+}
+
+#vs-panel-root .vs-ibtn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+#vs-panel-root .vs-ibtn[aria-pressed="true"] {
   background: rgba(255, 255, 255, 0.18);
   color: #fff;
 }
 
-#vs-panel-root .vs-body {
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
+#vs-panel-root .vs-ibtn.vs-lit[aria-pressed="true"] {
+  color: #ffd400;
 }
 
-#vs-panel-root .vs-status {
+#vs-panel-root .vs-ibtn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+#vs-panel-root .vs-ic-stop,
+#vs-panel-root .vs-ic-muteicon {
+  display: none;
+}
+
+#vs-panel-root .vs-playbtn.vs-busy .vs-ic-play {
+  display: none;
+}
+
+#vs-panel-root .vs-playbtn.vs-busy .vs-ic-stop {
+  display: block;
+}
+
+#vs-panel-root .vs-playbtn.vs-busy {
+  color: #ffd400;
+}
+
+#vs-panel-root #vs-mute[aria-pressed="true"] .vs-ic-vol {
+  display: none;
+}
+
+#vs-panel-root #vs-mute[aria-pressed="true"] .vs-ic-muteicon {
+  display: block;
+}
+
+#vs-panel-root .vs-chip:focus-visible,
+#vs-panel-root .vs-ibtn:focus-visible,
+#vs-panel-root .vs-linkrow:focus-visible,
+#vs-panel-root .vs-seg-btn:focus-visible,
+#vs-panel-root .vs-select:focus-visible {
+  outline: 2px solid rgba(255, 212, 0, 0.75);
+  outline-offset: 1px;
+}
+
+/* --------------------------- dropdown --------------------------- */
+
+#vs-panel-root .vs-menu {
+  pointer-events: auto;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 300px;
+  max-width: calc(100vw - 28px);
+  margin: 0;
+  padding: 16px 16px 10px;
+  background: #1c1c1e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  color: #f1f1f1;
+  font: 400 13px/1.35 "Segoe UI", Roboto, Arial, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+  text-align: left;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: vs-menu-in 0.12s ease-out;
+}
+
+@keyframes vs-menu-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+#vs-panel-root .vs-mrow {
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+  margin: 0 0 10px;
+  padding: 0;
+}
+
+#vs-panel-root .vs-mrow.vs-main {
+  min-height: 32px;
+  margin-bottom: 10px;
+}
+
+#vs-panel-root .vs-mrow.vs-main .vs-mtitle {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+#vs-panel-root .vs-mtitle {
+  margin: 0;
+  padding: 0;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #c7d2fe;
-  min-height: 16px;
+  line-height: 1.25;
+  color: #f5f5f5;
+  white-space: nowrap;
 }
 
-#vs-panel-root .vs-status::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #818cf8;
-  box-shadow: 0 0 8px #818cf8;
+#vs-panel-root .vs-mlabel {
+  font-size: 12.5px;
+  color: #a1a1a6;
+  white-space: nowrap;
+}
+
+/* toggle switch (yellow, screenshot style) */
+#vs-panel-root .vs-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
 }
 
-#vs-panel-root .vs-status.vs-status-error {
-  color: #fca5a5;
+#vs-panel-root .vs-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  overflow: hidden;
 }
 
-#vs-panel-root .vs-status.vs-status-error::before {
-  background: #f87171;
-  box-shadow: 0 0 8px #f87171;
+#vs-panel-root .vs-track {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 24px;
+  border-radius: 999px;
+  background: #3a3a3e;
+  transition: background 0.15s ease;
 }
 
+#vs-panel-root .vs-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+#vs-panel-root .vs-switch input:checked + .vs-track {
+  background: #ffd400;
+}
+
+#vs-panel-root .vs-switch input:checked + .vs-track .vs-knob {
+  transform: translateX(16px);
+  background: #1c1c1e;
+}
+
+#vs-panel-root .vs-switch input:focus-visible + .vs-track {
+  outline: 2px solid rgba(255, 212, 0, 0.75);
+  outline-offset: 2px;
+}
+
+#vs-panel-root .vs-switch input:disabled + .vs-track {
+  opacity: 0.4;
+}
+
+#vs-panel-root .vs-switch:has(input:disabled) {
+  cursor: default;
+}
+
+#vs-panel-root .vs-switch-state {
+  min-width: 44px;
+  font-size: 12.5px;
+  line-height: 1;
+  color: #a1a1a6;
+  text-align: right;
+}
+
+/* progress bar */
 #vs-panel-root .vs-bar {
-  height: 4px;
-  border-radius: 99px;
+  height: 3px;
+  margin: -2px 0 12px;
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
@@ -150,151 +408,310 @@
 #vs-panel-root .vs-bar-fill {
   height: 100%;
   width: 0%;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #6d5efc, #38bdf8);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffd400, #ffb800);
   transition: width 0.25s ease;
 }
 
-#vs-panel-root .vs-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 12px;
-  color: #9aa4c2;
-}
-
-#vs-panel-root .vs-row label {
-  color: #9aa4c2;
-  font-size: 12px;
-  margin: 0;
-  white-space: nowrap;
-}
-
-#vs-panel-root select {
-  flex: 0 1 auto;
-  max-width: 164px;
-  min-width: 0;
-  background: rgba(255, 255, 255, 0.07);
-  color: #eef0f8;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  padding: 5px 8px;
-  font-size: 12px;
-  font-family: inherit;
-  outline: none;
-  cursor: pointer;
-  margin: 0;
-  height: auto;
-  text-transform: none;
-}
-
-#vs-panel-root select:focus-visible {
-  border-color: #818cf8;
-}
-
-#vs-panel-root select option {
-  background: #171a2c;
-  color: #eef0f8;
-}
-
-#vs-panel-root .vs-check {
+/* language pair */
+#vs-panel-root .vs-langs {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
-  color: #cbd5e1;
-  cursor: pointer;
-  user-select: none;
-  margin: 0;
+  margin: 2px 0 14px;
 }
 
-#vs-panel-root .vs-check input {
-  accent-color: #6d5efc;
+#vs-panel-root .vs-lang {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  max-width: 122px;
+  margin: 0;
+  padding: 0 14px;
+  border: none;
+  border-radius: 999px;
+  background: #2c2c2e;
+  color: #f5f5f5;
+  font: 500 13px/1 "Segoe UI", Roboto, Arial, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#vs-panel-root .vs-lang-arrow {
+  flex: 0 0 auto;
+  color: #a1a1a6;
+  font-size: 16px;
+  line-height: 1;
+}
+
+/* original volume slider */
+#vs-panel-root .vs-mrow.vs-volrow {
+  display: block;
+  margin: 0 0 12px;
+}
+
+#vs-panel-root .vs-volhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 6px;
+}
+
+#vs-panel-root .vs-vol-label {
+  display: block;
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: #d1d1d6;
+}
+
+#vs-panel-root input[type="range"].vs-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+  --vs-fill: 12%;
+}
+
+#vs-panel-root input[type="range"].vs-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #ffffff 0%, #ffffff var(--vs-fill), rgba(255, 255, 255, 0.28) var(--vs-fill), rgba(255, 255, 255, 0.28) 100%);
+}
+
+#vs-panel-root input[type="range"].vs-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
   width: 14px;
   height: 14px;
-  margin: 0;
-  cursor: pointer;
+  margin-top: -5.5px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
 }
 
-#vs-panel-root .vs-btn {
-  appearance: none;
+#vs-panel-root input[type="range"].vs-range::-moz-range-track {
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+#vs-panel-root input[type="range"].vs-range::-moz-range-progress {
+  height: 3px;
+  border-radius: 999px;
+  background: #fff;
+}
+
+#vs-panel-root input[type="range"].vs-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: #fff;
+}
+
+#vs-panel-root input[type="range"].vs-range:focus-visible {
+  outline: 2px solid rgba(255, 212, 0, 0.75);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* subtitle mode select */
+#vs-panel-root .vs-mrow.vs-subrow {
+  margin-bottom: 12px;
+}
+
+#vs-panel-root .vs-select-wrap {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  max-width: 190px;
+}
+
+#vs-panel-root .vs-select-wrap::after {
+  content: "";
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid #a1a1a6;
+  border-bottom: 1.5px solid #a1a1a6;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+#vs-panel-root select.vs-select {
   -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  height: 32px;
+  max-width: 190px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 30px 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: #2c2c2e;
+  color: #f5f5f5;
+  font: 500 12.5px/1 "Segoe UI", Roboto, Arial, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  outline: none;
+}
+
+#vs-panel-root select.vs-select:hover {
+  background: #3a3a3e;
+}
+
+#vs-panel-root select.vs-select option {
+  background: #2c2c2e;
+  color: #f5f5f5;
+}
+
+/* "Tasarım ›" row + flyout */
+#vs-panel-root .vs-design-wrap {
+  position: relative;
+  margin: 0 0 6px;
+}
+
+#vs-panel-root .vs-linkrow {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0 8px 0 2px;
   border: none;
   border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #fff;
-  background: linear-gradient(135deg, #6d5efc, #4f46e5 55%, #0ea5e9);
-  cursor: pointer;
+  background: transparent;
+  color: inherit;
   font-family: inherit;
-  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.35);
-  transition: transform 0.08s ease, filter 0.15s ease, opacity 0.15s ease;
-  letter-spacing: 0.1px;
-  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+#vs-panel-root .vs-linkrow:hover,
+#vs-panel-root .vs-linkrow[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+#vs-panel-root .vs-chev-r {
+  font-size: 18px;
+  line-height: 1;
+  color: #a1a1a6;
+}
+
+#vs-panel-root .vs-flyout {
+  pointer-events: auto;
+  position: absolute;
+  top: -8px;
+  left: calc(100% + 24px);
+  width: 212px;
   margin: 0;
+  padding: 14px 14px 2px;
+  background: #1c1c1e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  color: #f1f1f1;
+  font: 400 13px/1.35 "Segoe UI", Roboto, Arial, sans-serif;
+  animation: vs-menu-in 0.12s ease-out;
+}
+
+#vs-panel-root .vs-flyout.vs-flyout-left {
+  left: auto;
+  right: calc(100% + 24px);
+}
+
+#vs-panel-root .vs-flyout.vs-flyout-in {
+  left: auto;
+  right: 0;
+  top: 0;
+}
+
+#vs-panel-root .vs-fly-title {
+  margin: 0 0 6px 2px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #a1a1a6;
+}
+
+#vs-panel-root .vs-seg {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+#vs-panel-root .vs-seg-btn {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0 6px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #d1d1d6;
+  font: 500 12px/1 "Segoe UI", Roboto, Arial, sans-serif;
+  letter-spacing: normal;
   text-transform: none;
-  height: auto;
-  min-height: 0;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-#vs-panel-root .vs-btn:hover:not(:disabled) {
-  filter: brightness(1.1);
+#vs-panel-root .vs-seg-btn:hover {
+  color: #fff;
 }
 
-#vs-panel-root .vs-btn:active:not(:disabled) {
-  transform: scale(0.985);
+#vs-panel-root .vs-seg-btn.active {
+  background: #ffd400;
+  color: #1c1c1e;
+  font-weight: 700;
 }
 
-#vs-panel-root .vs-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
-  box-shadow: none;
-}
-
-#vs-panel-root .vs-btn.vs-stop {
-  background: linear-gradient(135deg, #f43f5e, #dc2626);
-  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.3);
-}
-
+/* hint / error line */
 #vs-panel-root .vs-hint {
+  margin: 0 2px 6px;
+  padding: 0;
   font-size: 11.5px;
   line-height: 1.45;
-  color: #8b94b3;
+  color: #8e8e93;
   word-break: break-word;
+  white-space: normal;
 }
 
 #vs-panel-root .vs-hint.vs-error {
-  color: #fca5a5;
+  color: #ff6b6b;
 }
 
 #vs-panel-root .vs-hint:empty {
   display: none;
-}
-
-/* collapsed state */
-#vs-panel-root.vs-collapsed .vs-panel {
-  width: auto;
-}
-
-#vs-panel-root.vs-collapsed .vs-body,
-#vs-panel-root.vs-collapsed .vs-badge {
-  display: none;
-}
-
-#vs-panel-root.vs-collapsed .vs-head {
-  border-bottom: none;
-  padding: 6px 8px 6px 10px;
-  gap: 6px;
-}
-
-#vs-panel-root.vs-collapsed .vs-title {
-  font-size: 12px;
-}
-
-#vs-panel-root.vs-collapsed .vs-icon-btn {
-  margin-left: 6px;
 }
 
 /* ------------------------- AZ subtitle overlay ------------------------- */
@@ -320,6 +737,27 @@
   white-space: pre-wrap;
   display: none;
   letter-spacing: 0.1px;
+}
+
+.vs-subtitle.vs-size-s {
+  font-size: clamp(12px, 1.55vw, 19px) !important;
+}
+
+.vs-subtitle.vs-size-m {
+  font-size: clamp(14px, 2.1vw, 26px) !important;
+}
+
+.vs-subtitle.vs-size-l {
+  font-size: clamp(18px, 2.9vw, 36px) !important;
+}
+
+.vs-subtitle.vs-bg-dark {
+  background: rgba(0, 0, 0, 0.74);
+}
+
+.vs-subtitle.vs-bg-clear {
+  background: transparent;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 0.9);
 }
 
 .vs-subtitle.vs-subtitle-fixed {
